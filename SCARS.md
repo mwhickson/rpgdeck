@@ -7,6 +7,10 @@
   - **Context:** Standard library + minimal pure-Go deps keep cross-platform builds fast and self-contained.
   - **Occurred:** `2026-12-05T15:30:00Z`
 
+- **No Node.js or Frontend Toolchains:** Never add `package.json`, `node_modules`, npm/pnpm/yarn, or frontend bundlers/frameworks; use vanilla HTML, CSS, and ES modules embedded by Go.
+  - **Context:** Keeps builds self-contained on modest hardware and avoids Node dependency sprawl.
+  - **Occurred:** `2026-12-05T21:11:00Z`
+
 ## Database & Persistence (`internal/repo`)
 - **Explicit Transactions for Multi-Table Ticks:** Always wrap hex movement, watch rollover, and clock increments in a single SQLite transaction (`db.BeginTx`). Partial writes corrupt fog-of-war vs. log history on error.
   - **Context:** Solo exploration ticks mutate `campaigns`, `hexes`, `clocks`, and `session_log` simultaneously.
@@ -26,3 +30,7 @@
 - **Zero Mobile Bloat / 1px Grid Discipline:** Never use rounded card shadows, large padding, or oversized touch buttons. Maintain 1px structural borders and monospace readouts down to `< 768px` viewports.
   - **Context:** High information density is a core aesthetic requirement across both desktop and mobile viewports.
   - **Occurred:** `2026-12-05T15:30:00Z`
+
+- **Keep Game Logic Out of Browser JS:** Do not duplicate hex math, clock rules, or campaign state mutations in frontend scripts; compute in Go and render in vanilla JS/SVG.
+  - **Context:** Keeps business rules testable via `go test -race ./...` without needing a JS test runner.
+  - **Occurred:** `2026-12-05T21:11:00Z`

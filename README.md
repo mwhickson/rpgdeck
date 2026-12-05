@@ -11,6 +11,12 @@
 
 ![mockup](docs/assets/mockup.webp)
 
+## Building
+
+```bash
+go build ./...
+```
+
 ## Testing
 
 ```bash

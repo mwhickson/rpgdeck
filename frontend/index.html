@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rpgdeck</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app" class="shell">
+      <header class="topbar">
+        <div class="topbar-group">
+          <span class="brand">RPGDECK</span>
+          <span class="sep">|</span>
+          <span id="campaign-name">Frontier Sandbox</span>
+          <span class="sep">|</span>
+          <span id="cartridge-name">starter-frontier</span>
+        </div>
+        <div class="topbar-group">
+          <span id="world-clock">DAY 01 · WATCH 01</span>
+          <span class="sep">|</span>
+          <button id="btn-spoiler-mask" type="button" aria-pressed="true">SPOILERS: MASKED</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="col-left active" data-tab="leads" aria-label="Rumours and Clocks">
+          <div class="pane">
+            <div class="pane-title">ACTIVE RUMOURS</div>
+            <ul id="rumour-list" class="dense-list"></ul>
+          </div>
+          <div class="pane">
+            <div class="pane-title">CLOCKS</div>
+            <div id="clock-list" class="clock-stack"></div>
+          </div>
+        </section>
+
+        <section class="col-center active" data-tab="map" aria-label="Hex Board and Session Log">
+          <div class="pane map-pane">
+            <div class="pane-header">
+              <span class="pane-title">HEX BOARD</span>
+              <span id="selected-hex-readout" class="muted">SEL: 03.03 (fogged)</span>
+            </div>
+            <div id="hex-canvas-wrap" class="hex-wrap"></div>
+          </div>
+          <div class="pane log-pane">
+            <div class="pane-header">
+              <span class="pane-title">SESSION LOG</span>
+              <button id="btn-clear-log" type="button">CLEAR VIEW</button>
+            </div>
+            <div id="session-log" class="log-stream" role="log" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="col-right active" data-tab="oracle" aria-label="Dice, Oracle and Hex Tools">
+          <div class="pane">
+            <div class="pane-title">DICE &amp; ORACLE</div>
+            <div class="row-gap">
+              <input id="dice-expr" type="text" value="3d6" aria-label="Dice expression" />
+              <button id="btn-roll-dice" type="button">ROLL</button>
+            </div>
+            <div class="row-gap mt-6">
+              <select id="oracle-odds" aria-label="Oracle likelihood">
+                <option value="impossible:4">Impossible (4)</option>
+                <option value="unlikely:7">Unlikely (7)</option>
+                <option value="even:10" selected>50/50 (10)</option>
+                <option value="likely:13">Likely (13)</option>
+                <option value="almost_certain:16">Almost Certain (16)</option>
+              </select>
+              <button id="btn-ask-oracle" type="button">ORACLE</button>
+            </div>
+          </div>
+          <div class="pane">
+            <div class="pane-title">HEX &amp; TABLES</div>
+            <div class="row-gap">
+              <button id="btn-gen-hex" type="button">ROLL ENCOUNTER</button>
+              <button id="btn-reveal-hex" type="button">REVEAL HEX</button>
+            </div>
+            <div id="hex-inspector" class="inspector-box mt-6"></div>
+          </div>
+        </section>
+
+        <nav class="mobile-tabs" aria-label="Mobile view switcher">
+          <button type="button" data-mobile-tab="map" class="active">MAP</button>
+          <button type="button" data-mobile-tab="leads">LEADS</button>
+          <button type="button" data-mobile-tab="oracle">ORACLE</button>
+          <button type="button" data-mobile-tab="log">LOG</button>
+        </nav>
+      </main>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
