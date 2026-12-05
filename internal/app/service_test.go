@@ -35,6 +35,11 @@ func TestServiceOperationsAreJSONSerializable(t *testing.T) {
 		t.Errorf("starter cartridge name %q does not identify itself as demo content", info.Name)
 	}
 
+	build := svc.BuildInfo()
+	if build.Version == "" {
+		t.Error("BuildInfo returned an empty version")
+	}
+
 	roll, err := svc.RollDice("2d6+1")
 	if err != nil {
 		t.Fatalf("RollDice: %v", err)
@@ -55,6 +60,7 @@ func TestServiceOperationsAreJSONSerializable(t *testing.T) {
 
 	for name, value := range map[string]any{
 		"info":   info,
+		"build":  build,
 		"roll":   roll,
 		"oracle": oracle,
 		"table":  table,

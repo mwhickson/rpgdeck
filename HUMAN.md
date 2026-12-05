@@ -2,6 +2,13 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-05 — Build Version Display
+* **Build Metadata:** Added `internal/buildinfo` with `Version`, `Commit`, and `BuildDate` variables injected via `-ldflags -X`. `make run`, `run-dev`, `build`, and `release` all embed `git describe --tags --always --dirty`, the short commit, and a UTC timestamp; `make version` prints the values.
+* **Display:** The topbar shows `BUILD <version>` with commit/date in the tooltip, and `rpgdeck -version` prints the local build identity. No update checks, telemetry, or remote version endpoint were added.
+* **Tests:** Added a `buildinfo` unit test and extended the service JSON test to cover `BuildInfo()`. Frontend contract tests confirm the new DOM id and binding exist.
+* **Verification:** `make check` passes; `make build` and `make release` pass; `./dist/rpgdeck -version` reports the embedded metadata.
+* **Open Questions:** None.
+
 ## 2026-12-05 — Developer Workflow & Frontend Contracts
 * **Quality Gate:** `make check` now runs `fmt-check`, `tidy-check`, `vet`, and `go test -race -count=1 -shuffle=on ./...`; `make help` lists every target. Verified `make build` and `make release` (Linux amd64 and Windows amd64) succeed.
 * **Frontend Contracts:** Added Go tests that fail when JS references an unknown DOM id, a mobile tab has no column, an asset or ES-module import is missing, a backend call does not exist on `app.Service`, or forbidden patterns (`innerHTML`, `Math.random`, `eval`, `fetch`, browser dialogs) appear. These enforce existing SCARS rules without adding Node or a browser runtime.

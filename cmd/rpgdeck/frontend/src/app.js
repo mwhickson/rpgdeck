@@ -3,6 +3,7 @@ import { buildHexGrid, axialToPixel, hexPolygonPoints } from "./hex.js";
 const state = {
   campaignName: "Frontier Sandbox",
   cartridgeName: "loading",
+  appVersion: "dev",
   day: 1,
   watch: 1,
   party: { q: 0, r: 0 },
@@ -111,6 +112,7 @@ async function handleRevealHex() {
 function renderTopbar() {
   document.getElementById("campaign-name").textContent = state.campaignName;
   document.getElementById("cartridge-name").textContent = state.cartridgeName;
+  document.getElementById("app-version").textContent = `BUILD ${state.appVersion}`;
   document.getElementById("world-clock").textContent =
     `DAY ${String(state.day).padStart(2, "0")} · WATCH ${String(state.watch).padStart(2, "0")}`;
   const btn = document.getElementById("btn-spoiler-mask");
@@ -264,11 +266,15 @@ function bindEvents() {
   });
 }
 
-async function loadCartridgeInfo() {
-  const info = await backend().Info();
-  state.cartridgeName = `${info.name} (${info.id})`;
+async function loadStartupInfo() {
+  const svc = backend();
+  const [cart, build] = await Promise.all([svc.Info(), svc.BuildInfo()]);
+  state.cartridgeName = `${cart.name} (${cart.id})`;
+  state.appVersion = build.version;
   renderTopbar();
-  appendLog("INIT", `rpgdeck ready - ${info.name} (${info.id})`);
+  document.getElementById("app-version").title =
+    `commit ${build.commit} · built ${build.buildDate}`;
+  appendLog("INIT", `rpgdeck ready - ${cart.name} (${cart.id}) - ${build.version}`);
 }
 
 function init() {
@@ -277,7 +283,7 @@ function init() {
   renderLists();
   renderHexGrid();
   renderInspector();
-  loadCartridgeInfo().catch((err) => appendLog("ERR", errorMessage(err)));
+  loadStartupInfo().catch((err) => appendLog("ERR", errorMessage(err)));
 }
 
 init();

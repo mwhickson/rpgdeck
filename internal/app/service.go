@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mwhickson/rpgdeck/internal/buildinfo"
 	"github.com/mwhickson/rpgdeck/internal/cartridge"
 	"github.com/mwhickson/rpgdeck/internal/dice"
 )
@@ -40,6 +41,11 @@ func (s *Service) Info() CartridgeInfo {
 		Version: meta.Version,
 		System:  meta.System,
 	}
+}
+
+// BuildInfo returns the local build identity embedded at compile time.
+func (s *Service) BuildInfo() buildinfo.Info {
+	return buildinfo.Current()
 }
 
 func (s *Service) RollDice(expr string) (dice.RollResult, error) {

@@ -70,6 +70,17 @@ go test ./internal/cartridge -run='^$' -fuzz=FuzzParseBytes -fuzztime=30s
 
 GitHub Actions runs `make check` and `make build` on every push to `main` and every pull request.
 
+## Versioning
+
+`make build` and `make release` embed the output of `git describe --tags --always --dirty`, the short commit, and a UTC build timestamp. The topbar shows the version, and `dist/rpgdeck -version` prints the full local build identity. These are display-only: rpgdeck does not check for updates or contact a version service.
+
+Tag releases as `vX.Y.Z` so builds show a release version; untagged builds show the commit hash. You can override metadata explicitly:
+
+```bash
+make build VERSION=v0.1.0
+make version
+```
+
 ## Releasing
 
 ```bash

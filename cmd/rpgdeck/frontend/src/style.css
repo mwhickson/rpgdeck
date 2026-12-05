@@ -298,6 +298,10 @@ button[aria-pressed="true"] {
     height: 320px;
   }
 
+  #app-version {
+    display: none;
+  }
+
   .mobile-tabs {
     display: grid;
     grid-template-columns: repeat(4, 1fr);

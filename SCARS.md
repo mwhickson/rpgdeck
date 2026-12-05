@@ -15,6 +15,10 @@
   - **Context:** The starter cartridge must ship inside the binary without duplicating its TOML source.
   - **Occurred:** `2026-12-05T22:15:00Z`
 
+- **Version Metadata Is Local-Only:** Embed version, commit, and build time with `-ldflags -X`, show them in the app and `-version`, but never add update checks, telemetry, or a remote version endpoint.
+  - **Context:** Release traceability is useful; network-dependent "latest version" confirmation is not wanted.
+  - **Occurred:** `2026-12-05T22:49:57Z`
+
 ## Database & Persistence (`internal/repo`)
 - **Single SQLite Connection per Process:** Keep `SetMaxOpenConns(1)` and `SetMaxIdleConns(1)`; `:memory:` databases and PRAGMAs are connection-scoped, so pooling silently loses state or settings.
   - **Context:** `database/sql` can otherwise hand out a fresh in-memory database or a connection without `foreign_keys` enabled.

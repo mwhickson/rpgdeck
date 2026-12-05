@@ -4,10 +4,12 @@ import (
 	"context"
 	"embed"
 	"flag"
+	"fmt"
 	"io/fs"
 	"log"
 
 	"github.com/mwhickson/rpgdeck/internal/app"
+	"github.com/mwhickson/rpgdeck/internal/buildinfo"
 	"github.com/mwhickson/rpgdeck/internal/cartridge"
 	"github.com/mwhickson/rpgdeck/internal/db"
 	"github.com/wailsapp/wails/v2"
@@ -20,7 +22,14 @@ var embeddedFrontend embed.FS
 
 func main() {
 	cartridgePath := flag.String("cartridge", "", "path to an external TOML cartridge; defaults to the embedded starter")
+	showVersion := flag.Bool("version", false, "print the local build version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		info := buildinfo.Current()
+		fmt.Printf("rpgdeck %s (commit %s, built %s)\n", info.Version, info.Commit, info.BuildDate)
+		return
+	}
 
 	ctx := context.Background()
 
