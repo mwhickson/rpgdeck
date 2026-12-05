@@ -1,0 +1,28 @@
+# SCARS.md — Architectural & Implementation Guardrails
+
+> **Agent Instructions:** Read the relevant category before modifying code in that domain. Append new entries under the appropriate category using a concise, imperative rule. If an existing scar recurs, append the new ISO timestamp to its `Occurred` list rather than creating a duplicate entry.
+
+## Build, Tooling & Dependencies
+- **No Unapproved Dependencies:** Do not introduce external UI libraries, ORMs, or third-party Go modules beyond `wails`, `modernc.org/sqlite`, and `BurntSushi/toml`.
+  - **Context:** Standard library + minimal pure-Go deps keep cross-platform builds fast and self-contained.
+  - **Occurred:** `2026-12-05T15:30:00Z`
+
+## Database & Persistence (`internal/repo`)
+- **Explicit Transactions for Multi-Table Ticks:** Always wrap hex movement, watch rollover, and clock increments in a single SQLite transaction (`db.BeginTx`). Partial writes corrupt fog-of-war vs. log history on error.
+  - **Context:** Solo exploration ticks mutate `campaigns`, `hexes`, `clocks`, and `session_log` simultaneously.
+  - **Occurred:** `2026-12-05T15:30:00Z`
+
+## Rules Engine & Dice (`internal/engine`)
+- **Guard Recursive Table Lookups:** Enforce a hard maximum recursion depth (e.g., `maxDepth = 10`) when resolving `{table:name}` tokens in TOML cartridges so malformed or circular user tables fail gracefully with an error instead of overflowing the stack.
+  - **Context:** User-authored TOML cartridges can reference sub-tables arbitrarily.
+  - **Occurred:** `2026-12-05T15:30:00Z`
+
+## Wails Bindings & Concurrency (`internal/app`)
+- **Pointer Receivers & JSON-Safe Structs:** Ensure all Wails-bound service methods return explicit structs or primitive types with exported fields and JSON tags; never return raw `sql.NullString` or unexported fields across the JS bridge.
+  - **Context:** Wails codegen silently omits unexported fields or produces awkward TypeScript bindings for `database/sql` nullable wrappers.
+  - **Occurred:** `2026-12-05T15:30:00Z`
+
+## Frontend Layout & SVG (`frontend/src`)
+- **Zero Mobile Bloat / 1px Grid Discipline:** Never use rounded card shadows, large padding, or oversized touch buttons. Maintain 1px structural borders and monospace readouts down to `< 768px` viewports.
+  - **Context:** High information density is a core aesthetic requirement across both desktop and mobile viewports.
+  - **Occurred:** `2026-12-05T15:30:00Z`
