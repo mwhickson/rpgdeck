@@ -11,6 +11,12 @@
 
 ![mockup](docs/assets/mockup.webp)
 
+## Running
+
+```bash
+go run -tags 'production webkit2_41' .
+```
+
 ## Building
 
 ```bash

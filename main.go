@@ -3,13 +3,15 @@ package main
 import (
 	"context"
 	"embed"
-	"fmt"
 	"log"
 	"os"
 
 	"github.com/mwhickson/rpgdeck/internal/app"
 	"github.com/mwhickson/rpgdeck/internal/cartridge"
 	"github.com/mwhickson/rpgdeck/internal/db"
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 )
 
 //go:embed all:frontend
@@ -17,6 +19,7 @@ var assets embed.FS
 
 func main() {
 	ctx := context.Background()
+
 	rawCart, err := os.ReadFile("cartridges/starter.toml")
 	if err != nil {
 		log.Fatalf("load starter cartridge: %v", err)
@@ -33,14 +36,19 @@ func main() {
 	defer func() { _ = conn.Close() }()
 
 	svc := app.NewService(conn, cart)
-	fmt.Printf("rpgdeck core initialized (cartridge=%s, assets=%d files)\n", cart.Meta.ID, countEmbedded(assets))
-	_ = svc
-}
 
-func countEmbedded(fsys embed.FS) int {
-	entries, err := fsys.ReadDir("frontend")
+	err = wails.Run(&options.App{
+		Title:  "rpgdeck",
+		Width:  1280,
+		Height: 800,
+		AssetServer: &assetserver.Options{
+			Assets: assets,
+		},
+		Bind: []interface{}{
+			svc,
+		},
+	})
 	if err != nil {
-		return 0
+		log.Fatalf("wails run: %v", err)
 	}
-	return len(entries)
 }
