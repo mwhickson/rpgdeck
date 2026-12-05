@@ -1,0 +1,157 @@
+[meta]
+id = "starter-frontier"
+name = "Frontier Hex & Oracle (3d6 Roll-Under)"
+version = "0.1.0"
+system = "generic-3d6-roll-under"
+watch_encounter_chance = "1d6<=2"
+
+[oracle]
+# Likelihood tiers map to target numbers on 3d6 roll-under (lower is better).
+# Doubles or natural extremes trigger And/But twists.
+tiers = { impossible = 4, unlikely = 7, even = 10, likely = 13, almost_certain = 16 }
+
+[oracle.sparks]
+actions = [
+  "Ambush", "Barricade", "Bargain", "Betray", "Claim",
+  "Delve", "Evade", "Fortify", "Guide", "Haunt",
+  "Investigate", "Lure", "Plunder", "Signal", "Smuggle"
+]
+subjects = [
+  "Altar", "Barrow", "Caravan", "Cipher", "Cultist",
+  "Ferry", "Garrison", "Hermit", "Relic", "Ruin",
+  "Scout", "Shrine", "Tollgate", "Wagon", "Watchtower"
+]
+twists = [
+  "Yes, and momentum shifts in your favor.",
+  "Yes, but it costs 1 Supply or 1 Watch.",
+  "No, and the situation escalates.",
+  "No, but you uncover a useful lead.",
+  "Uncertain: roll again after the next clock tick."
+]
+
+[tables.terrain]
+[[tables.terrain.entries]]
+weight = 30
+value = "Open Plains"
+
+[[tables.terrain.entries]]
+weight = 25
+value = "Timberland"
+
+[[tables.terrain.entries]]
+weight = 20
+value = "Rough Hills"
+
+[[tables.terrain.entries]]
+weight = 15
+value = "Fen & Mire"
+
+[[tables.terrain.entries]]
+weight = 10
+value = "Craggy Highground"
+
+[tables.landmark]
+[[tables.landmark.entries]]
+weight = 25
+value = "Weathered Waystone"
+
+[[tables.landmark.entries]]
+weight = 20
+value = "Collapsed Stone Bridge"
+
+[[tables.landmark.entries]]
+weight = 20
+value = "Burned Outpost"
+
+[[tables.landmark.entries]]
+weight = 15
+value = "Sunken Barrow Entrance"
+
+[[tables.landmark.entries]]
+weight = 20
+value = "None notable"
+
+[tables.encounter]
+[[tables.encounter.entries]]
+weight = 25
+value = "Patrol of {table:faction} ({roll:1d4+1} active)"
+
+[[tables.encounter.entries]]
+weight = 20
+value = "Scavenger party near {table:landmark} — reaction {roll:3d6}"
+
+[[tables.encounter.entries]]
+weight = 15
+value = "Odd sign: {table:spark_pair} ({roll:1d6} watches old)"
+
+[[tables.encounter.entries]]
+weight = 20
+value = "Weather shift: {table:weather}"
+
+[[tables.encounter.entries]]
+weight = 20
+value = "Quiet watch: tracks of {table:faction} heading {table:direction}"
+
+[tables.faction]
+[[tables.faction.entries]]
+weight = 30
+value = "Border Wardens"
+
+[[tables.faction.entries]]
+weight = 30
+value = "Ashwood Raiders"
+
+[[tables.faction.entries]]
+weight = 20
+value = "Lantern Brethren"
+
+[[tables.faction.entries]]
+weight = 20
+value = "Ironbound Prospectors"
+
+[tables.weather]
+[[tables.weather.entries]]
+weight = 35
+value = "Overcast and cool"
+
+[[tables.weather.entries]]
+weight = 25
+value = "Driving drizzle (low visibility)"
+
+[[tables.weather.entries]]
+weight = 20
+value = "Bitter wind"
+
+[[tables.weather.entries]]
+weight = 20
+value = "Thick fog"
+
+[tables.direction]
+[[tables.direction.entries]]
+weight = 17
+value = "North"
+
+[[tables.direction.entries]]
+weight = 17
+value = "Northeast"
+
+[[tables.direction.entries]]
+weight = 17
+value = "Southeast"
+
+[[tables.direction.entries]]
+weight = 17
+value = "South"
+
+[[tables.direction.entries]]
+weight = 16
+value = "Southwest"
+
+[[tables.direction.entries]]
+weight = 16
+value = "Northwest"
+
+[tables.spark_pair]
+[[tables.spark_pair.entries]]
+weight = 100
+value = "{oracle:action} / {oracle:subject}"

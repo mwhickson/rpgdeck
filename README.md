@@ -10,3 +10,9 @@
 3. **Local Companion View (v0.3):** Optional embedded HTTP/WebSocket view for players on tablets/phones at the physical table.
 
 ![mockup](docs/assets/mockup.webp)
+
+## Testing
+
+```bash
+go test -race -v ./...
+```
