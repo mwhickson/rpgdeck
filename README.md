@@ -52,11 +52,23 @@ make build
 ## Testing
 
 ```bash
-make test      # go test -race ./...
+make check     # gofmt + tidy + vet + race tests; run before every commit
+make test      # race-enabled, uncached, shuffled tests
 make vet
-make check     # fmt, vet, test
+make fmt       # rewrite Go sources
 make cover     # coverage profile and function summary
 ```
+
+`make check` includes Go-side frontend contract tests that verify DOM ids referenced by JS exist in `index.html`, mobile tabs map to columns, local assets exist in the embedded bundle, every backend call matches an exported `app.Service` method, and forbidden patterns (`innerHTML`, `Math.random`, `eval`, `fetch`) stay out of the frontend.
+
+Fuzz seeds run as part of the normal suite. To explore further:
+
+```bash
+go test ./internal/dice -run='^$' -fuzz=FuzzParseAndRoll -fuzztime=30s
+go test ./internal/cartridge -run='^$' -fuzz=FuzzParseBytes -fuzztime=30s
+```
+
+GitHub Actions runs `make check` and `make build` on every push to `main` and every pull request.
 
 ## Releasing
 

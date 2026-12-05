@@ -2,6 +2,15 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-05 — Developer Workflow & Frontend Contracts
+* **Quality Gate:** `make check` now runs `fmt-check`, `tidy-check`, `vet`, and `go test -race -count=1 -shuffle=on ./...`; `make help` lists every target. Verified `make build` and `make release` (Linux amd64 and Windows amd64) succeed.
+* **Frontend Contracts:** Added Go tests that fail when JS references an unknown DOM id, a mobile tab has no column, an asset or ES-module import is missing, a backend call does not exist on `app.Service`, or forbidden patterns (`innerHTML`, `Math.random`, `eval`, `fetch`, browser dialogs) appear. These enforce existing SCARS rules without adding Node or a browser runtime.
+* **Fuzzing:** Added seed corpora for dice parsing and cartridge parsing/interpolation. Normal `go test` exercises seeds; `go test -fuzz` is available on demand. A 3-second `FuzzParseAndRoll` run completed 43k executions without a crash.
+* **Fix:** The new contract test caught `wrap.innerHTML = ""`; replaced it with `wrap.replaceChildren(svg)` and recorded the rule in `SCARS.md`.
+* **Docs:** README now documents `make check`, the contract-test coverage, and fuzz commands.
+* **CI:** Added `.github/workflows/ci.yml` to run `make check` and `make build` on `ubuntu-24.04` with GTK/WebKit development packages installed.
+* **Open Questions:** None. TypeScript 7 `checkJs` remains a later option if the frontend grows enough to justify a pinned external checker.
+
 ## 2026-12-05 — Embedded Starter Cartridge
 * **Default Content:** Moved the starter cartridge to `internal/cartridge/starter.toml` and embedded it with `go:embed`; the binary now boots with playable demo content outside the repository root. An external cartridge still overrides it via `-cartridge`.
 * **Content:** Renamed the cartridge to "Frontier Starter (Demo)", added demo-oriented header comments, and sprinkled light humour into landmarks, encounters, factions, weather, and oracle sparks. Includes Zork nods: a boarded white house, brass lantern, mailbox, trophy case, and a polite grue.

@@ -42,3 +42,7 @@
 - **Keep Game Logic Out of Browser JS:** Do not duplicate hex math, clock rules, or campaign state mutations in frontend scripts; compute in Go and render in vanilla JS/SVG.
   - **Context:** Keeps business rules testable via `go test -race ./...` without needing a JS test runner.
   - **Occurred:** `2026-12-05T21:11:00Z`
+
+- **Clear DOM with `replaceChildren`:** Never use `innerHTML`, even to empty a container; rebuild with DOM nodes and `replaceChildren`/`textContent` so the contract test can forbid the API outright.
+  - **Context:** An `innerHTML = ""` clear slipped past earlier cleanup and only surfaced when the frontend contract test ran.
+  - **Occurred:** `2026-12-05T22:37:43Z`

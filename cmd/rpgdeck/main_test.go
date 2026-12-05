@@ -6,10 +6,7 @@ import (
 )
 
 func TestEmbeddedFrontendHasIndex(t *testing.T) {
-	assets, err := fs.Sub(embeddedFrontend, "frontend")
-	if err != nil {
-		t.Fatalf("sub embedded frontend: %v", err)
-	}
+	assets := frontendFiles(t)
 
 	for _, name := range []string{"index.html", "src/app.js", "src/hex.js", "src/style.css"} {
 		if _, err := fs.Stat(assets, name); err != nil {

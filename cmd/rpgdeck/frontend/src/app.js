@@ -187,8 +187,7 @@ function renderHexGrid() {
     }
   }
 
-  wrap.innerHTML = "";
-  wrap.appendChild(svg);
+  wrap.replaceChildren(svg);
 }
 
 function renderInspector() {
