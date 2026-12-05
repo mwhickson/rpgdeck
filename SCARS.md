@@ -11,7 +11,15 @@
   - **Context:** Keeps builds self-contained on modest hardware and avoids Node dependency sprawl.
   - **Occurred:** `2026-12-05T21:11:00Z`
 
+- **Embedded Assets Must Live Below the Package:** `go:embed` patterns cannot contain `..`; keep the starter cartridge inside `internal/cartridge` and treat `cartridges/` as the external override directory.
+  - **Context:** The starter cartridge must ship inside the binary without duplicating its TOML source.
+  - **Occurred:** `2026-12-05T22:15:00Z`
+
 ## Database & Persistence (`internal/repo`)
+- **Single SQLite Connection per Process:** Keep `SetMaxOpenConns(1)` and `SetMaxIdleConns(1)`; `:memory:` databases and PRAGMAs are connection-scoped, so pooling silently loses state or settings.
+  - **Context:** `database/sql` can otherwise hand out a fresh in-memory database or a connection without `foreign_keys` enabled.
+  - **Occurred:** `2026-12-05T22:15:00Z`
+
 - **Explicit Transactions for Multi-Table Ticks:** Always wrap hex movement, watch rollover, and clock increments in a single SQLite transaction (`db.BeginTx`). Partial writes corrupt fog-of-war vs. log history on error.
   - **Context:** Solo exploration ticks mutate `campaigns`, `hexes`, `clocks`, and `session_log` simultaneously.
   - **Occurred:** `2026-12-05T15:30:00Z`

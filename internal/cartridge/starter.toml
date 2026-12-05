@@ -1,6 +1,14 @@
+# STARTER / DEMO CARTRIDGE
+#
+# This is the embedded default cartridge. It ships with rpgdeck so a fresh
+# install has something playable out of the gate. Copy it, rename it, and
+# replace the tables with your own frontier when you are ready.
+#
+# This is demo content, not canon. The grue is a licensed professional.
+
 [meta]
 id = "starter-frontier"
-name = "Frontier Hex & Oracle (3d6 Roll-Under)"
+name = "Frontier Starter (Demo)"
 version = "0.1.0"
 system = "generic-3d6-roll-under"
 watch_encounter_chance = "1d6<=2"
@@ -13,19 +21,23 @@ tiers = { impossible = 4, unlikely = 7, even = 10, likely = 13, almost_certain =
 [oracle.sparks]
 actions = [
   "Ambush", "Barricade", "Bargain", "Betray", "Claim",
-  "Delve", "Evade", "Fortify", "Guide", "Haunt",
-  "Investigate", "Lure", "Plunder", "Signal", "Smuggle"
+  "Delve", "Evade", "Examine", "Fortify", "Guide", "Haunt",
+  "Illuminate", "Investigate", "Lure", "Open", "Plunder",
+  "Signal", "Smuggle"
 ]
 subjects = [
-  "Altar", "Barrow", "Caravan", "Cipher", "Cultist",
-  "Ferry", "Garrison", "Hermit", "Relic", "Ruin",
-  "Scout", "Shrine", "Tollgate", "Wagon", "Watchtower"
+  "Altar", "Barrow", "Brass Lantern", "Caravan", "Cipher",
+  "Cultist", "Ferry", "Garrison", "Grue", "Hermit",
+  "Mailbox", "Relic", "Ruin", "Scout", "Shrine",
+  "Tollgate", "Trophy Case", "Wagon", "Watchtower", "White House"
 ]
 twists = [
   "Yes, and momentum shifts in your favor.",
   "Yes, but it costs 1 Supply or 1 Watch.",
+  "Yes, but only if you are carrying a lit lantern.",
   "No, and the situation escalates.",
   "No, but you uncover a useful lead.",
+  "No, and the grue remembers your name.",
   "Uncertain: roll again after the next clock tick."
 ]
 
@@ -52,15 +64,15 @@ value = "Craggy Highground"
 
 [tables.landmark]
 [[tables.landmark.entries]]
-weight = 25
+weight = 20
 value = "Weathered Waystone"
 
 [[tables.landmark.entries]]
-weight = 20
+weight = 15
 value = "Collapsed Stone Bridge"
 
 [[tables.landmark.entries]]
-weight = 20
+weight = 15
 value = "Burned Outpost"
 
 [[tables.landmark.entries]]
@@ -68,37 +80,45 @@ weight = 15
 value = "Sunken Barrow Entrance"
 
 [[tables.landmark.entries]]
+weight = 15
+value = "White House with a Boarded Front Door"
+
+[[tables.landmark.entries]]
 weight = 20
 value = "None notable"
 
 [tables.encounter]
 [[tables.encounter.entries]]
-weight = 25
+weight = 20
 value = "Patrol of {table:faction} ({roll:1d4+1} active)"
 
 [[tables.encounter.entries]]
 weight = 20
-value = "Scavenger party near {table:landmark} — reaction {roll:3d6}"
+value = "Scavenger party near {table:landmark} - reaction {roll:3d6}"
 
 [[tables.encounter.entries]]
 weight = 15
 value = "Odd sign: {table:spark_pair} ({roll:1d6} watches old)"
 
 [[tables.encounter.entries]]
-weight = 20
+weight = 15
 value = "Weather shift: {table:weather}"
 
 [[tables.encounter.entries]]
 weight = 20
 value = "Quiet watch: tracks of {table:faction} heading {table:direction}"
 
+[[tables.encounter.entries]]
+weight = 10
+value = "A grue waits just outside the lamplight, politely ({roll:1d6} watches)"
+
 [tables.faction]
 [[tables.faction.entries]]
-weight = 30
+weight = 25
 value = "Border Wardens"
 
 [[tables.faction.entries]]
-weight = 30
+weight = 25
 value = "Ashwood Raiders"
 
 [[tables.faction.entries]]
@@ -108,6 +128,10 @@ value = "Lantern Brethren"
 [[tables.faction.entries]]
 weight = 20
 value = "Ironbound Prospectors"
+
+[[tables.faction.entries]]
+weight = 10
+value = "Night-Shift Grue Inspectors"
 
 [tables.weather]
 [[tables.weather.entries]]
@@ -124,7 +148,7 @@ value = "Bitter wind"
 
 [[tables.weather.entries]]
 weight = 20
-value = "Thick fog"
+value = "Thick fog (excellent grue weather)"
 
 [tables.direction]
 [[tables.direction.entries]]

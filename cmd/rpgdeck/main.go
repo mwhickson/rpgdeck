@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"embed"
+	"flag"
+	"io/fs"
 	"log"
-	"os"
 
 	"github.com/mwhickson/rpgdeck/internal/app"
 	"github.com/mwhickson/rpgdeck/internal/cartridge"
@@ -15,18 +16,23 @@ import (
 )
 
 //go:embed all:frontend
-var assets embed.FS
+var embeddedFrontend embed.FS
 
 func main() {
+	cartridgePath := flag.String("cartridge", "", "path to an external TOML cartridge; defaults to the embedded starter")
+	flag.Parse()
+
 	ctx := context.Background()
 
-	rawCart, err := os.ReadFile("cartridges/starter.toml")
-	if err != nil {
-		log.Fatalf("load starter cartridge: %v", err)
+	var cart cartridge.Cartridge
+	var err error
+	if *cartridgePath == "" {
+		cart, err = cartridge.Starter()
+	} else {
+		cart, err = cartridge.LoadFile(*cartridgePath)
 	}
-	cart, err := cartridge.ParseBytes(rawCart)
 	if err != nil {
-		log.Fatalf("parse starter cartridge: %v", err)
+		log.Fatalf("load cartridge: %v", err)
 	}
 
 	conn, err := db.Open(ctx, ":memory:")
@@ -34,6 +40,11 @@ func main() {
 		log.Fatalf("open db: %v", err)
 	}
 	defer func() { _ = conn.Close() }()
+
+	assets, err := fs.Sub(embeddedFrontend, "frontend")
+	if err != nil {
+		log.Fatalf("prepare embedded frontend: %v", err)
+	}
 
 	svc := app.NewService(conn, cart)
 

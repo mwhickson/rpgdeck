@@ -11,20 +11,49 @@
 
 ![mockup](docs/assets/mockup.webp)
 
+## Layout
+
+```text
+cmd/rpgdeck/          Wails entrypoint and embedded frontend
+internal/app/         Wails-bound application service
+internal/cartridge/   TOML parsing, weighted tables, embedded starter
+internal/db/          SQLite connection and schema
+internal/dice/        Dice expressions and oracle rolls
+internal/hex/         Axial hex math
+cartridges/           User-supplied rules-as-data cartridges
+```
+
 ## Running
 
 ```bash
-go run -tags 'production webkit2_41' .
+make run
 ```
+
+The app ships with an embedded starter/demo cartridge, so no data files are required. To use your own cartridge, place a TOML file under `cartridges/` and pass it explicitly:
+
+```bash
+make run ARGS="-cartridge cartridges/my-frontier.toml"
+```
+
+Start from `internal/cartridge/starter.toml` when building a custom cartridge. See `cartridges/README.md` for details.
 
 ## Building
 
 ```bash
-go build ./...
+make build
 ```
 
 ## Testing
 
 ```bash
-go test -race -v ./...
+make test      # go test -race ./...
+make vet
+make check     # fmt, vet, test
+make cover     # coverage profile and function summary
+```
+
+## Releasing
+
+```bash
+make release   # cross-compiled Linux and Windows binaries in dist/
 ```

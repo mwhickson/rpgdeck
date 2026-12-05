@@ -2,6 +2,22 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-05 — Embedded Starter Cartridge
+* **Default Content:** Moved the starter cartridge to `internal/cartridge/starter.toml` and embedded it with `go:embed`; the binary now boots with playable demo content outside the repository root. An external cartridge still overrides it via `-cartridge`.
+* **Content:** Renamed the cartridge to "Frontier Starter (Demo)", added demo-oriented header comments, and sprinkled light humour into landmarks, encounters, factions, weather, and oracle sparks. Includes Zork nods: a boarded white house, brass lantern, mailbox, trophy case, and a polite grue.
+* **UI:** Added a `Service.Info()` binding so the topbar reports the loaded cartridge's real name/ID instead of a hardcoded string.
+* **Docs:** Added `cartridges/README.md`, a Makefile `ARGS` pass-through, and documented the embedded default and override path.
+* **Verification:** `gofmt`, `go vet`, and `go test -race ./...` pass; `make build` succeeds; the built binary starts from `/tmp` and reaches GTK initialization without cartridge-file errors. Added embedded-cartridge and all-table roll tests.
+* **Open Questions:** None.
+
+## 2026-12-05 — Structure & Tooling Cleanup
+* **Structure:** Moved the Wails entrypoint to `cmd/rpgdeck` and the embedded frontend to `cmd/rpgdeck/frontend`; added `fs.Sub` so the asset server serves `index.html` from the embedded root.
+* **Build:** Added a `Makefile` with `run`, `run-dev`, `build`, `release`, `test`, `vet`, `fmt`, `tidy`, `check`, `cover`, and `clean` targets. Added a `-cartridge` flag for alternate TOML cartridges.
+* **Cleanup:** Removed the frontend's duplicate dice/oracle fallback logic and hardcoded table content; rolls, reveals, and stocking now go through the cartridge-backed Go service. Replaced unsafe `innerHTML` log/list rendering with DOM/text nodes. Added `cartridge.LoadFile`, de-duplicated table weight summation, and kept SQLite on a single connection so pragmas and `:memory:` state are consistent.
+* **Verification:** `gofmt -l .` clean, `go vet ./...` clean, `go test -race ./...` passes, and `make build` produces `dist/rpgdeck`. Added app binding/JSON and embedded-frontend tests.
+* **Next Step:** Stage 1 repository layer (campaign/hex/clock/rumour/log persistence) plus the Go-side exploration and clock loop.
+* **Open Questions:** None (starter cartridge embedding resolved in the next checkpoint).
+
 ## 2026-12-05 — Project Bootstrap
 * **Status:** Initial specification (`docs/specification.md`), guardrails (`AGENTS.md`, `SCARS.md`), and UI wireframes established.
 * **Next Step:** Scaffold Wails project structure and begin Stage 1 (Headless Go Engine & SQLite persistence).

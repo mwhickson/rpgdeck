@@ -19,6 +19,11 @@ func Open(ctx context.Context, dsn string) (*sql.DB, error) {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
 
+	// SQLite pragmas and :memory: databases are connection-scoped. Keep a
+	// single connection so every query sees the same database and settings.
+	conn.SetMaxOpenConns(1)
+	conn.SetMaxIdleConns(1)
+
 	if _, err := conn.ExecContext(ctx, "PRAGMA journal_mode = WAL;"); err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("set wal mode: %w", err)

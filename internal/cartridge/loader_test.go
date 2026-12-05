@@ -8,16 +8,16 @@ import (
 	"testing"
 )
 
-func TestStarterCartridgeLoadsAndRolls(t *testing.T) {
-	path := filepath.Join("..", "..", "cartridges", "starter.toml")
-	raw, err := os.ReadFile(path)
+func TestEmbeddedStarterLoadsAndRolls(t *testing.T) {
+	c, err := Starter()
 	if err != nil {
-		t.Fatalf("read starter.toml: %v", err)
+		t.Fatalf("Starter() failed: %v", err)
 	}
-
-	c, err := ParseBytes(raw)
-	if err != nil {
-		t.Fatalf("ParseBytes(starter.toml) failed: %v", err)
+	if c.Meta.ID != "starter-frontier" {
+		t.Fatalf("starter meta.id = %q, want starter-frontier", c.Meta.ID)
+	}
+	if !strings.Contains(c.Meta.Name, "Demo") {
+		t.Fatalf("starter meta.name = %q, want it to identify demo content", c.Meta.Name)
 	}
 
 	rng := rand.New(rand.NewSource(1234))
@@ -27,6 +27,47 @@ func TestStarterCartridgeLoadsAndRolls(t *testing.T) {
 	}
 	if strings.TrimSpace(out) == "" || strings.Contains(out, "{table:") || strings.Contains(out, "{roll:") {
 		t.Fatalf("unresolved tokens or empty output in %q", out)
+	}
+}
+
+func TestEmbeddedStarterAllTablesRoll(t *testing.T) {
+	c, err := Starter()
+	if err != nil {
+		t.Fatalf("Starter() failed: %v", err)
+	}
+
+	rng := rand.New(rand.NewSource(99))
+	for name := range c.Tables {
+		for i := 0; i < 20; i++ {
+			out, err := c.RollTable(rng, name)
+			if err != nil {
+				t.Fatalf("RollTable(%q) failed: %v", name, err)
+			}
+			if strings.TrimSpace(out) == "" {
+				t.Fatalf("RollTable(%q) returned an empty result", name)
+			}
+		}
+	}
+}
+
+func TestLoadFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "starter.toml")
+	if err := os.WriteFile(path, starterTOML, 0o600); err != nil {
+		t.Fatalf("write cartridge fixture: %v", err)
+	}
+
+	c, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile failed: %v", err)
+	}
+	if c.Meta.ID != "starter-frontier" {
+		t.Fatalf("loaded meta.id = %q, want starter-frontier", c.Meta.ID)
+	}
+}
+
+func TestLoadFileMissing(t *testing.T) {
+	if _, err := LoadFile(filepath.Join(t.TempDir(), "missing.toml")); err == nil {
+		t.Fatal("LoadFile accepted a missing cartridge")
 	}
 }
 

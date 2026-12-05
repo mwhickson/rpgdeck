@@ -17,11 +17,28 @@ type Service struct {
 	rng       *rand.Rand
 }
 
+type CartridgeInfo struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	System  string `json:"system"`
+}
+
 func NewService(conn *sql.DB, cart cartridge.Cartridge) *Service {
 	return &Service{
 		db:        conn,
 		cartridge: cart,
 		rng:       rand.New(rand.NewSource(time.Now().UnixNano())),
+	}
+}
+
+func (s *Service) Info() CartridgeInfo {
+	meta := s.cartridge.Meta
+	return CartridgeInfo{
+		ID:      meta.ID,
+		Name:    meta.Name,
+		Version: meta.Version,
+		System:  meta.System,
 	}
 }
 

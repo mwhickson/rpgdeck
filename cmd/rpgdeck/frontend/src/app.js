@@ -2,7 +2,7 @@ import { buildHexGrid, axialToPixel, hexPolygonPoints } from "./hex.js";
 
 const state = {
   campaignName: "Frontier Sandbox",
-  cartridgeName: "starter-frontier",
+  cartridgeName: "loading",
   day: 1,
   watch: 1,
   party: { q: 0, r: 0 },
@@ -35,75 +35,77 @@ function appendLog(tag, message) {
 }
 
 function backend() {
-  return window?.go?.app?.Service || null;
+  const svc = window?.go?.app?.Service;
+  if (!svc) {
+    throw new Error("rpgdeck backend is unavailable");
+  }
+  return svc;
 }
 
-function fallbackRoll(expr) {
-  const match = expr.trim().match(/^(\d+)d(\d+)([+-]\d+)?$/i);
-  if (!match) return { expr, total: 0, rolls: [], error: "Invalid expression" };
-  const count = Math.min(Number(match[1]), 100);
-  const sides = Math.min(Number(match[2]), 1000);
-  const mod = match[3] ? Number(match[3]) : 0;
-  const rolls = [];
-  let sum = 0;
-  for (let i = 0; i < count; i++) {
-    const v = Math.floor(Math.random() * sides) + 1;
-    rolls.push(v);
-    sum += v;
-  }
-  return { expr, rolls, modifier: mod, total: sum + mod };
+function errorMessage(err) {
+  return err instanceof Error ? err.message : String(err);
 }
 
 async function handleRollDice() {
   const expr = document.getElementById("dice-expr").value;
-  const svc = backend();
-  const res = svc?.RollDice ? await svc.RollDice(expr) : fallbackRoll(expr);
-  if (res.error) {
-    appendLog("ERR", res.error);
-    return;
+  try {
+    const res = await backend().RollDice(expr);
+    appendLog("ROLL", `${res.expr} -> ${res.total} [${res.rolls.join(",")}]`);
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
   }
-  appendLog("ROLL", `${res.expr} -> ${res.total} [${res.rolls.join(",")}]`);
 }
 
 async function handleAskOracle() {
   const raw = document.getElementById("oracle-odds").value;
   const [likelihood, targetStr] = raw.split(":");
   const target = Number(targetStr);
-  const svc = backend();
-  if (svc?.AskOracle) {
-    const res = await svc.AskOracle(likelihood, target);
+  try {
+    const res = await backend().AskOracle(likelihood, target);
     const twistPart = res.twist ? ` (${res.twist})` : "";
     appendLog("ORACLE", `${likelihood} [${target}] vs ${res.total}: ${res.answer}${twistPart}`);
-    return;
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
   }
-  const r = fallbackRoll("3d6");
-  const ans = r.total <= target ? "YES" : "NO";
-  appendLog("ORACLE", `${likelihood} [${target}] vs ${r.total}: ${ans}`);
 }
 
 async function handleGenerateHex() {
   const hex = getSelectedHex();
   if (!hex) return;
-  const svc = backend();
-  let encounter = "Patrol of Border Wardens (2 active)";
-  if (svc?.RollTable) {
-    encounter = await svc.RollTable("encounter");
+
+  try {
+    const svc = backend();
+    const [terrain, landmark, encounter] = await Promise.all([
+      hex.terrain ? Promise.resolve(hex.terrain) : svc.RollTable("terrain"),
+      hex.landmark ? Promise.resolve(hex.landmark) : svc.RollTable("landmark"),
+      svc.RollTable("encounter"),
+    ]);
+
+    hex.terrain = terrain;
+    hex.landmark = landmark;
+    hex.encounter = encounter;
+    appendLog("HEX", `Stocked ${hex.label} (${hex.terrain})`);
+    renderInspector();
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
   }
-  hex.terrain = hex.terrain || "Timberland";
-  hex.landmark = hex.landmark || "Weathered Waystone";
-  hex.encounter = encounter;
-  appendLog("HEX", `Stocked ${hex.label} (${hex.terrain})`);
-  renderInspector();
 }
 
-function handleRevealHex() {
+async function handleRevealHex() {
   const hex = getSelectedHex();
   if (!hex) return;
-  hex.state = "revealed";
-  if (!hex.terrain) hex.terrain = "Open Plains";
-  appendLog("MAP", `Revealed hex ${hex.label}`);
-  renderHexGrid();
-  renderInspector();
+
+  try {
+    const svc = backend();
+    if (!hex.terrain) hex.terrain = await svc.RollTable("terrain");
+    if (!hex.landmark) hex.landmark = await svc.RollTable("landmark");
+    hex.state = "revealed";
+    appendLog("MAP", `Revealed hex ${hex.label}`);
+    renderHexGrid();
+    renderInspector();
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
 }
 
 function renderTopbar() {
@@ -118,15 +120,30 @@ function renderTopbar() {
 
 function renderLists() {
   const rList = document.getElementById("rumour-list");
-  rList.innerHTML = state.rumours.map((r) => `<li>${r}</li>`).join("");
+  rList.replaceChildren(
+    ...state.rumours.map((text) => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      return li;
+    })
+  );
 
   const cList = document.getElementById("clock-list");
-  cList.innerHTML = state.clocks
-    .map(
-      (c) =>
-        `<div class="clock-item"><span>${c.name}</span><span>[${c.current}/${c.max}]</span></div>`
-    )
-    .join("");
+  cList.replaceChildren(
+    ...state.clocks.map((c) => {
+      const item = document.createElement("div");
+      item.className = "clock-item";
+
+      const name = document.createElement("span");
+      name.textContent = c.name;
+
+      const value = document.createElement("span");
+      value.textContent = `[${c.current}/${c.max}]`;
+
+      item.append(name, value);
+      return item;
+    })
+  );
 }
 
 function renderHexGrid() {
@@ -197,7 +214,14 @@ function renderInspector() {
 
 function renderLog() {
   const el = document.getElementById("session-log");
-  el.innerHTML = state.logs.map((line) => `<div class="log-line">${line}</div>`).join("");
+  el.replaceChildren(
+    ...state.logs.map((line) => {
+      const entry = document.createElement("div");
+      entry.className = "log-line";
+      entry.textContent = line;
+      return entry;
+    })
+  );
 }
 
 function bindEvents() {
@@ -241,13 +265,20 @@ function bindEvents() {
   });
 }
 
+async function loadCartridgeInfo() {
+  const info = await backend().Info();
+  state.cartridgeName = `${info.name} (${info.id})`;
+  renderTopbar();
+  appendLog("INIT", `rpgdeck ready - ${info.name} (${info.id})`);
+}
+
 function init() {
   bindEvents();
   renderTopbar();
   renderLists();
   renderHexGrid();
   renderInspector();
-  appendLog("INIT", "rpgdeck frontend proof-of-life ready");
+  loadCartridgeInfo().catch((err) => appendLog("ERR", errorMessage(err)));
 }
 
 init();

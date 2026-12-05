@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"os"
 	"regexp"
 	"strconv"
 
@@ -43,10 +44,27 @@ type Table struct {
 	Entries []Entry `toml:"entries"`
 }
 
+func (t Table) totalWeight() int {
+	total := 0
+	for _, e := range t.Entries {
+		total += e.Weight
+	}
+	return total
+}
+
 type Cartridge struct {
 	Meta   Meta             `toml:"meta"`
 	Oracle OracleConfig     `toml:"oracle"`
 	Tables map[string]Table `toml:"tables"`
+}
+
+// LoadFile reads and parses a TOML cartridge from disk.
+func LoadFile(path string) (Cartridge, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return Cartridge{}, fmt.Errorf("read cartridge %q: %w", path, err)
+	}
+	return ParseBytes(raw)
 }
 
 // ParseBytes parses and validates a TOML cartridge payload.
@@ -62,14 +80,12 @@ func ParseBytes(data []byte) (Cartridge, error) {
 		if len(tbl.Entries) == 0 {
 			return Cartridge{}, fmt.Errorf("table %q has no entries", name)
 		}
-		total := 0
 		for _, e := range tbl.Entries {
 			if e.Weight <= 0 {
 				return Cartridge{}, fmt.Errorf("table %q entry has non-positive weight %d", name, e.Weight)
 			}
-			total += e.Weight
 		}
-		if total <= 0 {
+		if tbl.totalWeight() <= 0 {
 			return Cartridge{}, fmt.Errorf("table %q total weight must be positive", name)
 		}
 	}
@@ -93,12 +109,7 @@ func (c Cartridge) resolveTable(rng *rand.Rand, tableName string, depth int) (st
 		return "", fmt.Errorf("unknown table %q", tableName)
 	}
 
-	totalWeight := 0
-	for _, e := range tbl.Entries {
-		totalWeight += e.Weight
-	}
-
-	pick := rng.Intn(totalWeight)
+	pick := rng.Intn(tbl.totalWeight())
 	running := 0
 	var chosen string
 	for _, e := range tbl.Entries {

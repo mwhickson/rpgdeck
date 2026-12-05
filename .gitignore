@@ -11,6 +11,13 @@
 # Test binary, built with `go test -c`
 *.test
 
+# Build output
+dist/
+bin/
+release/
+/rpgdeck
+rpgdeck.exe
+
 # Code coverage profiles and other test artifacts
 *.out
 coverage.html
