@@ -9,6 +9,12 @@
 2. **GM + Player Dual Window (v0.2):** Native Wails secondary window synced via Go events, exposing only revealed hexes, public rumours, and visible clocks.
 3. **Local Companion View (v0.3):** Optional embedded HTTP/WebSocket view for players on tablets/phones at the physical table.
 
+## Screenshot
+
+![mockup](docs/assets/screenshot.png)
+
+## Mockup
+
 ![mockup](docs/assets/mockup.webp)
 
 ## Layout
@@ -57,3 +63,7 @@ make cover     # coverage profile and function summary
 ```bash
 make release   # cross-compiled Linux and Windows binaries in dist/
 ```
+
+## Disclaimer
+
+This application was produced using AI (Gemini, OpenCode).
