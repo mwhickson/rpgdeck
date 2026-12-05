@@ -1,4 +1,4 @@
-# `rpgdeck` — Initial Specification (v0.1 Solo Loop -> v1.0.0)
+# rpgdeck
 
 `rpgdeck` is a lightweight, offline-first desktop and mobile-friendly tabletop RPG workbench built with **Go** and **Wails**. It bridges the gap between high-prep virtual tabletops and text-only random generators by providing a **player-facing exploration board**, **automated resource/faction clocks**, and **hot-swappable "Rules-as-Data" TOML cartridges**.
 
