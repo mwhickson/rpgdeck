@@ -1,0 +1,68 @@
+# Issues
+
+This directory is the local issue tracker. Agents and humans use it to record work without depending on GitHub Issues, Gitea, Redmine, or another hosted tracker.
+
+## File format
+
+- File name: `NNNN-short-slug.md` (four digits).
+- One issue per file.
+- Keep the issue small enough to finish as a coherent slice.
+
+Copy `TEMPLATE.md` and use this structure:
+
+```md
+# ISSUE-0001: Title
+
+- **Status:** open | in-progress | blocked | done | deferred
+- **Priority:** P0 | P1 | P2 | P3
+- **Area:** engine | db | ui | build | docs | release
+- **Depends on:** ISSUE-0000, ...
+- **Blocks:** ISSUE-0000, ...
+
+## Goal
+
+What should be true when this is done.
+
+## Context
+
+Why the issue exists and what it touches.
+
+## Acceptance
+
+- concrete, testable outcomes
+
+## Notes
+
+Decisions, verification output, links to commits, or follow-ups.
+```
+
+## Workflow
+
+1. Before starting work, read open issues in numeric order and pick the smallest one that matches the requested goal.
+2. If no issue exists, create one before making a non-trivial change.
+3. Set status to `in-progress` while working.
+4. Update the issue with decisions, test evidence, and blockers as you go.
+5. Close with `done` (or `deferred`) and add a short note pointing at the verification command or commit.
+6. If the work exposes a reusable bug rule, also add it to `SCARS.md`.
+
+## Status meanings
+
+- `open`: ready or defined, not started.
+- `in-progress`: actively being worked.
+- `blocked`: cannot proceed; note the blocker.
+- `done`: acceptance met and verified.
+- `deferred`: intentionally postponed; note why.
+
+## Index
+
+| Issue | Status | Priority | Title |
+| --- | --- | --- | --- |
+| [0001](0001-versioned-schema-migrations.md) | open | P0 | Versioned schema migrations and schema alignment |
+| [0002](0002-repository-layer.md) | open | P0 | Repository layer for campaign state |
+| [0003](0003-durable-campaign-and-state.md) | open | P0 | Durable campaign lifecycle and state hydration |
+| [0004](0004-cartridge-content-integrity.md) | open | P1 | Cartridge content hashing and mismatch warnings |
+| [0005](0005-cartridge-rules-wiring.md) | open | P1 | Wire cartridge rules into oracle and encounter checks |
+| [0006](0006-exploration-loop.md) | open | P1 | Solo exploration loop and fog-of-war state transitions |
+| [0007](0007-markdown-session-export.md) | open | P2 | Markdown session export |
+| [0008](0008-release-workflow.md) | open | P2 | Release workflow and packaging metadata |
+| [0009](0009-browser-smoke-tests.md) | open | P3 | Optional headless browser smoke tests |

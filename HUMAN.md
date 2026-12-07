@@ -2,6 +2,16 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-06 — Planning and Local Issue Workflow
+* **Planning:** Added `docs/PLANNING.md` with the current status snapshot, four delivery slices, cross-cutting concerns, decisions, specification reconciliation, and near-term order.
+* **Testing:** Added `docs/TESTING.md` documenting test boundaries, frontend contract invariants, fuzz commands, and optional browser smoke-test constraints.
+* **Releasing:** Added `docs/RELEASING.md` documenting `make release` without a required tag, optional semver tags, embedded metadata, and the no-update-check policy.
+* **Issues:** Added `issues/README.md`, a template, and initial backlog files `0001` through `0009`. Schema, repository, campaign persistence, cartridge hashing/rules, exploration, export, release, and browser tests are now tracked as local Markdown issues.
+* **Guidelines:** `AGENTS.md` now requires reading the planning/testing docs and open issues, uses `issues/` instead of hosted trackers, and makes frontend contract-test updates mandatory. Added cartridge identity pinning and local-only build metadata rules. `SCARS.md` records the same constraints.
+* **Decisions:** Approved schema additions (`rumours`, cartridge version/hash, indexes, migrations) and SHA-256 cartridge content hashing. `make release` remains tag-optional; untagged builds use `git describe` output.
+* **Verification:** `make check` passes after the documentation and guideline updates. No runtime code changed in this checkpoint.
+* **Open Questions:** None. Slice 1 starts with `ISSUE-0001` and `ISSUE-0002`.
+
 ## 2026-12-05 — Build Version Display
 * **Build Metadata:** Added `internal/buildinfo` with `Version`, `Commit`, and `BuildDate` variables injected via `-ldflags -X`. `make run`, `run-dev`, `build`, and `release` all embed `git describe --tags --always --dirty`, the short commit, and a UTC timestamp; `make version` prints the values.
 * **Display:** The topbar shows `BUILD <version>` with commit/date in the tooltip, and `rpgdeck -version` prints the local build identity. No update checks, telemetry, or remote version endpoint were added.

@@ -22,12 +22,22 @@
 ```text
 cmd/rpgdeck/          Wails entrypoint and embedded frontend
 internal/app/         Wails-bound application service
+internal/buildinfo/   Build version, commit, and timestamp
 internal/cartridge/   TOML parsing, weighted tables, embedded starter
 internal/db/          SQLite connection and schema
 internal/dice/        Dice expressions and oracle rolls
 internal/hex/         Axial hex math
 cartridges/           User-supplied rules-as-data cartridges
+issues/               Local Markdown issue tracker
 ```
+
+## Project documents
+
+- `docs/specification.md` — architecture, schema, and stage gates.
+- `docs/PLANNING.md` — roadmap, cross-cutting concerns, and decisions.
+- `docs/TESTING.md` — test layers, contract tests, and commands.
+- `docs/RELEASING.md` — version metadata and release flow.
+- `issues/README.md` — local issue workflow and backlog.
 
 ## Running
 
@@ -59,7 +69,7 @@ make fmt       # rewrite Go sources
 make cover     # coverage profile and function summary
 ```
 
-`make check` includes Go-side frontend contract tests that verify DOM ids referenced by JS exist in `index.html`, mobile tabs map to columns, local assets exist in the embedded bundle, every backend call matches an exported `app.Service` method, and forbidden patterns (`innerHTML`, `Math.random`, `eval`, `fetch`) stay out of the frontend.
+`make check` includes Go-side frontend contract tests that verify DOM ids referenced by JS exist in `index.html`, mobile tabs map to columns, local assets exist in the embedded bundle, every backend call matches an exported `app.Service` method, and forbidden patterns (`innerHTML`, `Math.random`, `eval`, `fetch`) stay out of the frontend. See `docs/TESTING.md` for the full test strategy.
 
 Fuzz seeds run as part of the normal suite. To explore further:
 
@@ -80,6 +90,8 @@ Tag releases as `vX.Y.Z` so builds show a release version; untagged builds show 
 make build VERSION=v0.1.0
 make version
 ```
+
+See `docs/RELEASING.md` for the full release flow.
 
 ## Releasing
 

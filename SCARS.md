@@ -33,6 +33,10 @@
   - **Context:** User-authored TOML cartridges can reference sub-tables arbitrarily.
   - **Occurred:** `2026-12-05T15:30:00Z`
 
+- **Pin Cartridge Identity:** Store the cartridge ID, version, and SHA-256 hash of the raw TOML bytes with each campaign; compare on load and warn on mismatch instead of silently applying edited tables to existing content.
+  - **Context:** A campaign's saved hexes and encounters become misleading if the active cartridge changes without notice.
+  - **Occurred:** `2026-12-07T03:02:47Z`
+
 ## Wails Bindings & Concurrency (`internal/app`)
 - **Pointer Receivers & JSON-Safe Structs:** Ensure all Wails-bound service methods return explicit structs or primitive types with exported fields and JSON tags; never return raw `sql.NullString` or unexported fields across the JS bridge.
   - **Context:** Wails codegen silently omits unexported fields or produces awkward TypeScript bindings for `database/sql` nullable wrappers.
@@ -50,3 +54,7 @@
 - **Clear DOM with `replaceChildren`:** Never use `innerHTML`, even to empty a container; rebuild with DOM nodes and `replaceChildren`/`textContent` so the contract test can forbid the API outright.
   - **Context:** An `innerHTML = ""` clear slipped past earlier cleanup and only surfaced when the frontend contract test ran.
   - **Occurred:** `2026-12-05T22:37:43Z`
+
+- **Update Frontend Contracts with UI Changes:** When adding or renaming a DOM id, `data-*` hook, embedded asset, ES-module import, or Wails binding call, update `cmd/rpgdeck/frontend_contract_test.go` in the same change.
+  - **Context:** Manual GUI checks miss structural drift; the Go contract suite is the Node-free gate.
+  - **Occurred:** `2026-12-07T03:02:47Z`
