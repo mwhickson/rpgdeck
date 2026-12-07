@@ -31,7 +31,34 @@ body,
 
 .shell {
   display: grid;
-  grid-template-rows: 32px 1fr;
+  grid-template-rows: 32px auto 1fr;
+}
+
+.warning-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  background: #2a2113;
+  border-bottom: 1px solid var(--party);
+  color: var(--party);
+  white-space: nowrap;
+  overflow-x: auto;
+}
+
+.warning-banner[hidden] {
+  display: none;
+}
+
+.warning-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.warning-actions button {
+  border-color: var(--party);
+  color: var(--party);
 }
 
 .topbar {

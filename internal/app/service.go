@@ -23,6 +23,17 @@ type CartridgeInfo struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
 	System  string `json:"system"`
+	Hash    string `json:"hash"`
+}
+
+// CartridgeIdentityStatus reports whether a stored campaign identity still
+// matches the active cartridge.
+type CartridgeIdentityStatus struct {
+	Matches bool               `json:"matches"`
+	Stored  cartridge.Identity `json:"stored"`
+	Active  cartridge.Identity `json:"active"`
+	Changed []string           `json:"changed"`
+	Message string             `json:"message"`
 }
 
 func NewService(conn *sql.DB, cart cartridge.Cartridge) *Service {
@@ -40,6 +51,34 @@ func (s *Service) Info() CartridgeInfo {
 		Name:    meta.Name,
 		Version: meta.Version,
 		System:  meta.System,
+		Hash:    s.cartridge.Hash,
+	}
+}
+
+// CartridgeIdentity returns the active cartridge's pinned identity.
+func (s *Service) CartridgeIdentity() cartridge.Identity {
+	return s.cartridge.Identity()
+}
+
+// CheckCartridgeIdentity compares a stored campaign identity with the active
+// cartridge. A mismatch is reported, never applied silently.
+func (s *Service) CheckCartridgeIdentity(stored cartridge.Identity) CartridgeIdentityStatus {
+	active := s.cartridge.Identity()
+	mismatch := cartridge.CompareIdentity(stored, active)
+	if mismatch == nil {
+		return CartridgeIdentityStatus{
+			Matches: true,
+			Stored:  stored,
+			Active:  active,
+			Message: "cartridge matches saved campaign",
+		}
+	}
+	return CartridgeIdentityStatus{
+		Matches: false,
+		Stored:  stored,
+		Active:  active,
+		Changed: mismatch.Changed,
+		Message: mismatch.Error(),
 	}
 }
 

@@ -1,5 +1,9 @@
 const SQRT3 = Math.sqrt(3);
 
+export function hexLabel(q, r, radiusCount = 3) {
+  return `${String(q + radiusCount).padStart(2, "0")}.${String(r + radiusCount).padStart(2, "0")}`;
+}
+
 export function axialToPixel(q, r, radius) {
   const x = radius * (1.5 * q);
   const y = radius * (SQRT3 * (r + q / 2));
@@ -23,15 +27,15 @@ export function buildHexGrid(radiusCount = 3, party = { q: 0, r: 0 }) {
     const rMin = Math.max(-radiusCount, -q - radiusCount);
     const rMax = Math.min(radiusCount, -q + radiusCount);
     for (let r = rMin; r <= rMax; r++) {
-      const label = `${String(q + radiusCount).padStart(2, "0")}.${String(r + radiusCount).padStart(2, "0")}`;
+      const label = hexLabel(q, r, radiusCount);
       const isStart = q === party.q && r === party.r;
       hexes.push({
         q,
         r,
         label,
         state: isStart ? "revealed" : "fogged",
-        terrain: isStart ? "Open Plains" : "",
-        landmark: isStart ? "Weathered Waystone" : "",
+        terrain: "",
+        landmark: "",
         encounter: "",
       });
     }

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"os"
+	"path/filepath"
 
 	"github.com/mwhickson/rpgdeck/internal/app"
 	"github.com/mwhickson/rpgdeck/internal/buildinfo"
@@ -22,6 +24,7 @@ var embeddedFrontend embed.FS
 
 func main() {
 	cartridgePath := flag.String("cartridge", "", "path to an external TOML cartridge; defaults to the embedded starter")
+	dataDir := flag.String("data", "", "data directory for the campaign database; defaults to the user config directory")
 	showVersion := flag.Bool("version", false, "print the local build version and exit")
 	flag.Parse()
 
@@ -44,7 +47,20 @@ func main() {
 		log.Fatalf("load cartridge: %v", err)
 	}
 
-	conn, err := db.Open(ctx, ":memory:")
+	dir := *dataDir
+	if dir == "" {
+		dir, err = defaultDataDir()
+		if err != nil {
+			log.Fatalf("resolve user config directory: %v", err)
+		}
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		log.Fatalf("create data directory %q: %v", dir, err)
+	}
+	dbPath := filepath.Join(dir, "rpgdeck.sqlite")
+	log.Printf("rpgdeck data directory: %s", dir)
+
+	conn, err := db.Open(ctx, dbPath)
 	if err != nil {
 		log.Fatalf("open db: %v", err)
 	}
@@ -71,4 +87,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("wails run: %v", err)
 	}
+}
+
+// defaultDataDir returns the per-user directory for the campaign database.
+func defaultDataDir() (string, error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "rpgdeck"), nil
 }

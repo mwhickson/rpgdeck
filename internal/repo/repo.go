@@ -395,6 +395,16 @@ func (s *store) AppendLog(ctx context.Context, e SessionLog) (int64, error) {
 	return id, nil
 }
 
+// ClearLog removes every stored entry for a campaign.
+func (s *store) ClearLog(ctx context.Context, campaignID string) error {
+	if _, err := s.exec.ExecContext(ctx,
+		`DELETE FROM session_log WHERE campaign_id = ?`, campaignID,
+	); err != nil {
+		return fmt.Errorf("clear log for %q: %w", campaignID, err)
+	}
+	return nil
+}
+
 // ListLog returns entries in chronological order. A positive limit returns the
 // most recent N entries, still ordered oldest to newest.
 func (s *store) ListLog(ctx context.Context, campaignID string, limit int) ([]SessionLog, error) {

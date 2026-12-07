@@ -81,3 +81,46 @@ func TestServiceRejectsInvalidInput(t *testing.T) {
 		t.Error("RollTable accepted an unknown table")
 	}
 }
+
+func TestServiceCartridgeIdentityChecks(t *testing.T) {
+	svc := newTestService(t)
+
+	active := svc.CartridgeIdentity()
+	if active.ID == "" || active.Version == "" || active.Hash == "" {
+		t.Fatalf("active identity incomplete: %+v", active)
+	}
+	if svc.Info().Hash != active.Hash {
+		t.Errorf("Info().Hash = %q, want %q", svc.Info().Hash, active.Hash)
+	}
+
+	match := svc.CheckCartridgeIdentity(active)
+	if !match.Matches {
+		t.Fatalf("matching identity reported mismatch: %+v", match)
+	}
+	if len(match.Changed) != 0 {
+		t.Errorf("matching identity changed fields = %v, want none", match.Changed)
+	}
+
+	edited := active
+	edited.Hash = "0000000000000000000000000000000000000000000000000000000000000000"
+	mismatch := svc.CheckCartridgeIdentity(edited)
+	if mismatch.Matches {
+		t.Fatal("edited identity reported a match")
+	}
+	if len(mismatch.Changed) != 1 || mismatch.Changed[0] != "hash" {
+		t.Errorf("changed fields = %v, want [hash]", mismatch.Changed)
+	}
+	if mismatch.Message == "" {
+		t.Error("mismatch message is empty")
+	}
+
+	for name, value := range map[string]any{
+		"active":   active,
+		"match":    match,
+		"mismatch": mismatch,
+	} {
+		if _, err := json.Marshal(value); err != nil {
+			t.Errorf("%s identity status is not JSON serializable: %v", name, err)
+		}
+	}
+}

@@ -1,7 +1,7 @@
-import { buildHexGrid, axialToPixel, hexPolygonPoints } from "./hex.js";
+import { buildHexGrid, axialToPixel, hexPolygonPoints, hexLabel } from "./hex.js";
 
 const state = {
-  campaignName: "Frontier Sandbox",
+  campaignName: "",
   cartridgeName: "loading",
   appVersion: "dev",
   day: 1,
@@ -9,15 +9,9 @@ const state = {
   party: { q: 0, r: 0 },
   selectedKey: "0,0",
   spoilerMask: true,
-  hexes: buildHexGrid(3, { q: 0, r: 0 }),
-  clocks: [
-    { id: "torches", name: "Torches / Rations", current: 1, max: 6 },
-    { id: "wardens", name: "Warden Patrols", current: 2, max: 6 },
-  ],
-  rumours: [
-    "03.01: Smoke rising past Timberland ridge",
-    "05.03: Missing courier near old ferry",
-  ],
+  hexes: [],
+  clocks: [],
+  rumours: [],
   logs: [],
 };
 
@@ -35,6 +29,12 @@ function appendLog(tag, message) {
   renderLog();
 }
 
+function formatLogEntry(entry) {
+  const ts = (entry.timestamp || "").slice(11, 19) || "--:--:--";
+  const tag = (entry.entryType || "note").toUpperCase();
+  return `[${ts}] [${tag}] ${entry.summary}`;
+}
+
 function backend() {
   const svc = window?.go?.app?.Service;
   if (!svc) {
@@ -47,11 +47,66 @@ function errorMessage(err) {
   return err instanceof Error ? err.message : String(err);
 }
 
+function hydrateHexes(saved, party) {
+  const byKey = new Map((saved || []).map((h) => [keyOf(h.q, h.r), h]));
+  return buildHexGrid(3, party).map((base) => {
+    const stored = byKey.get(keyOf(base.q, base.r));
+    if (!stored) return base;
+    return {
+      q: base.q,
+      r: base.r,
+      label: base.label,
+      state: stored.state,
+      terrain: stored.terrain,
+      landmark: stored.landmark,
+      encounter: stored.encounterGm || "",
+    };
+  });
+}
+
+function applySnapshot(snapshot) {
+  const campaign = snapshot.campaign;
+  state.campaignName = campaign.name;
+  state.day = campaign.worldDay;
+  state.watch = campaign.worldWatch;
+  state.party = { q: campaign.partyQ, r: campaign.partyR };
+  state.selectedKey = keyOf(state.party.q, state.party.r);
+  state.hexes = hydrateHexes(snapshot.hexes, state.party);
+  state.clocks = (snapshot.clocks || []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    current: c.current,
+    max: c.max,
+  }));
+  state.rumours = (snapshot.rumours || []).map(
+    (r) => `${hexLabel(r.targetQ, r.targetR)}: ${r.title}`
+  );
+  state.logs = (snapshot.log || []).map(formatLogEntry).reverse();
+  state.cartridgeName = `${snapshot.cartridge.name} (${snapshot.cartridge.id})`;
+  state.appVersion = snapshot.build.version;
+
+  const status = snapshot.cartridgeStatus;
+  const banner = document.getElementById("cartridge-warning");
+  const warningText = document.getElementById("cartridge-warning-text");
+  if (status && status.matches === false) {
+    const changed = (status.changed || []).join(", ");
+    warningText.textContent =
+      `CARTRIDGE CHANGED (${changed}). Saved hexes were created with the previous content. ` +
+      "Choose how to continue.";
+    banner.hidden = false;
+  } else {
+    warningText.textContent = "";
+    banner.hidden = true;
+  }
+}
+
 async function handleRollDice() {
   const expr = document.getElementById("dice-expr").value;
   try {
     const res = await backend().RollDice(expr);
-    appendLog("ROLL", `${res.expr} -> ${res.total} [${res.rolls.join(",")}]`);
+    const message = `${res.expr} -> ${res.total} [${res.rolls.join(",")}]`;
+    appendLog("ROLL", message);
+    await backend().LogEvent("roll", message);
   } catch (err) {
     appendLog("ERR", errorMessage(err));
   }
@@ -64,7 +119,9 @@ async function handleAskOracle() {
   try {
     const res = await backend().AskOracle(likelihood, target);
     const twistPart = res.twist ? ` (${res.twist})` : "";
-    appendLog("ORACLE", `${likelihood} [${target}] vs ${res.total}: ${res.answer}${twistPart}`);
+    const message = `${likelihood} [${target}] vs ${res.total}: ${res.answer}${twistPart}`;
+    appendLog("ORACLE", message);
+    await backend().LogEvent("oracle", message);
   } catch (err) {
     appendLog("ERR", errorMessage(err));
   }
@@ -75,17 +132,15 @@ async function handleGenerateHex() {
   if (!hex) return;
 
   try {
-    const svc = backend();
-    const [terrain, landmark, encounter] = await Promise.all([
-      hex.terrain ? Promise.resolve(hex.terrain) : svc.RollTable("terrain"),
-      hex.landmark ? Promise.resolve(hex.landmark) : svc.RollTable("landmark"),
-      svc.RollTable("encounter"),
-    ]);
-
-    hex.terrain = terrain;
-    hex.landmark = landmark;
-    hex.encounter = encounter;
+    const res = await backend().StockHex(hex.q, hex.r);
+    Object.assign(hex, {
+      state: res.hex.state,
+      terrain: res.hex.terrain,
+      landmark: res.hex.landmark,
+      encounter: res.hex.encounterGm || "",
+    });
     appendLog("HEX", `Stocked ${hex.label} (${hex.terrain})`);
+    renderHexGrid();
     renderInspector();
   } catch (err) {
     appendLog("ERR", errorMessage(err));
@@ -97,13 +152,44 @@ async function handleRevealHex() {
   if (!hex) return;
 
   try {
-    const svc = backend();
-    if (!hex.terrain) hex.terrain = await svc.RollTable("terrain");
-    if (!hex.landmark) hex.landmark = await svc.RollTable("landmark");
-    hex.state = "revealed";
+    const res = await backend().RevealHex(hex.q, hex.r);
+    Object.assign(hex, {
+      state: res.hex.state,
+      terrain: res.hex.terrain,
+      landmark: res.hex.landmark,
+      encounter: res.hex.encounterGm || "",
+    });
     appendLog("MAP", `Revealed hex ${hex.label}`);
     renderHexGrid();
     renderInspector();
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
+}
+
+async function handleAdoptCartridge() {
+  try {
+    await backend().AdoptActiveCartridge();
+    await loadStartupInfo();
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
+}
+
+async function handleNewCampaign() {
+  try {
+    await backend().StartNewCampaign();
+    await loadStartupInfo();
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
+}
+
+async function handleClearLog() {
+  try {
+    await backend().ClearLog();
+    state.logs = [];
+    renderLog();
   } catch (err) {
     appendLog("ERR", errorMessage(err));
   }
@@ -230,6 +316,8 @@ function bindEvents() {
   document.getElementById("btn-ask-oracle").addEventListener("click", handleAskOracle);
   document.getElementById("btn-gen-hex").addEventListener("click", handleGenerateHex);
   document.getElementById("btn-reveal-hex").addEventListener("click", handleRevealHex);
+  document.getElementById("btn-adopt-cartridge").addEventListener("click", handleAdoptCartridge);
+  document.getElementById("btn-new-campaign").addEventListener("click", handleNewCampaign);
 
   document.getElementById("btn-spoiler-mask").addEventListener("click", () => {
     state.spoilerMask = !state.spoilerMask;
@@ -237,10 +325,7 @@ function bindEvents() {
     renderInspector();
   });
 
-  document.getElementById("btn-clear-log").addEventListener("click", () => {
-    state.logs = [];
-    renderLog();
-  });
+  document.getElementById("btn-clear-log").addEventListener("click", handleClearLog);
 
   document.querySelectorAll("[data-mobile-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -267,14 +352,19 @@ function bindEvents() {
 }
 
 async function loadStartupInfo() {
-  const svc = backend();
-  const [cart, build] = await Promise.all([svc.Info(), svc.BuildInfo()]);
-  state.cartridgeName = `${cart.name} (${cart.id})`;
-  state.appVersion = build.version;
+  const snapshot = await backend().LoadState();
+  applySnapshot(snapshot);
   renderTopbar();
+  renderLists();
+  renderHexGrid();
+  renderInspector();
+  renderLog();
   document.getElementById("app-version").title =
-    `commit ${build.commit} · built ${build.buildDate}`;
-  appendLog("INIT", `rpgdeck ready - ${cart.name} (${cart.id}) - ${build.version}`);
+    `commit ${snapshot.build.commit} · built ${snapshot.build.buildDate}`;
+  appendLog(
+    "INIT",
+    `rpgdeck ready - ${snapshot.cartridge.name} (${snapshot.cartridge.id}) - ${snapshot.build.version}`
+  );
 }
 
 function init() {

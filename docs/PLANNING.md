@@ -6,9 +6,9 @@
 
 - **Build and workflow:** `make check`, CI, Go-side frontend contract tests, fuzz seeds, build metadata, and local-only version display are in place.
 - **Engine primitives:** dice expressions, oracle checks, axial hex math, cartridge parsing, weighted tables, and recursive table expansion exist.
-- **Persistence:** versioned migrations and an `internal/repo` CRUD layer with transaction support exist. `main` still opens `:memory:` and does not create or load a campaign.
-- **UI:** the three-pane shell, responsive tabs, SVG board, and event wiring render, but the state is still held in browser JavaScript.
-- **Next milestone:** a durable v0.1 solo loop, starting with cartridge identity and state hydration.
+- **Persistence:** versioned migrations, an `internal/repo` CRUD layer, cartridge identity hashing, and a durable campaign lifecycle exist. `main` opens a real SQLite file, and the frontend hydrates from a Go snapshot.
+- **UI:** the three-pane shell, responsive tabs, SVG board, and session log render from backend state. Cartridge mismatches show an explicit continue/new-campaign choice.
+- **Next milestone:** the playable exploration loop (movement, watches, clocks, encounters).
 
 ## Non-negotiable constraints
 
@@ -53,7 +53,7 @@
 
 **Issues:** [ISSUE-0001](../issues/0001-versioned-schema-migrations.md), [ISSUE-0002](../issues/0002-repository-layer.md)
 
-### Slice 2 — Durable campaign and state hydration (next)
+### Slice 2 — Durable campaign and state hydration (done)
 
 **Goal:** stop losing state on restart and make the Go service the source of truth.
 
@@ -73,7 +73,7 @@
 
 **Issues:** [ISSUE-0003](../issues/0003-durable-campaign-and-state.md), [ISSUE-0004](../issues/0004-cartridge-content-integrity.md)
 
-### Slice 3 — Exploration loop
+### Slice 3 — Exploration loop (next)
 
 **Goal:** deliver the first playable solo loop.
 

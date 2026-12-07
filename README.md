@@ -46,11 +46,19 @@ issues/               Local Markdown issue tracker
 make run
 ```
 
-The app ships with an embedded starter/demo cartridge, so no data files are required. To use your own cartridge, place a TOML file under `cartridges/` and pass it explicitly:
+The app ships with an embedded starter/demo cartridge, so no data files are required. Campaign state lives in the platform user config directory (`rpgdeck/rpgdeck.sqlite`). Use `-data` for a portable or temporary directory:
+
+```bash
+make run ARGS="-data /tmp/rpgdeck-sandbox"
+```
+
+To use your own cartridge, place a TOML file under `cartridges/` and pass it explicitly:
 
 ```bash
 make run ARGS="-cartridge cartridges/my-frontier.toml"
 ```
+
+If the cartridge content changes after a campaign exists, the app shows a warning and offers to continue with the new content or start a new campaign. Saved hexes are never rewritten silently.
 
 Start from `internal/cartridge/starter.toml` when building a custom cartridge. See `cartridges/README.md` for details.
 

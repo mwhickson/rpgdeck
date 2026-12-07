@@ -56,6 +56,10 @@ type Cartridge struct {
 	Meta   Meta             `toml:"meta"`
 	Oracle OracleConfig     `toml:"oracle"`
 	Tables map[string]Table `toml:"tables"`
+
+	// Hash is the SHA-256 of the raw TOML bytes that produced this cartridge.
+	// It is computed during parsing and never read from the file itself.
+	Hash string `toml:"-"`
 }
 
 // LoadFile reads and parses a TOML cartridge from disk.
@@ -89,6 +93,7 @@ func ParseBytes(data []byte) (Cartridge, error) {
 			return Cartridge{}, fmt.Errorf("table %q total weight must be positive", name)
 		}
 	}
+	c.Hash = contentHash(data)
 	return c, nil
 }
 

@@ -1,6 +1,6 @@
 # ISSUE-0004: Cartridge content hashing and mismatch warnings
 
-- **Status:** open
+- **Status:** done
 - **Priority:** P1
 - **Area:** engine
 - **Depends on:** 0001
@@ -28,3 +28,14 @@ Campaigns currently store only `active_cartridge`. If a user edits or swaps the 
 ## Notes
 
 Hash the bytes, not the parsed structure. Formatting-only edits are treated as content changes, which is the safe default. Optionally add a future "semantic hash" only if formatting churn becomes noisy.
+
+## Resolution
+
+- `cartridge.Cartridge` carries a computed SHA-256 `Hash` of the raw TOML bytes; `ParseBytes`, `LoadFile`, and `Starter` all populate it.
+- Added `cartridge.Identity` and `CompareIdentity`, which report changed ID, version, or hash fields, including legacy campaigns with an empty identity.
+- `app.Service` exposes `CartridgeIdentity` and `CheckCartridgeIdentity`, and `Info()` now includes the hash.
+- First-run campaign creation stores the active cartridge ID, version, and hash.
+- On load, a changed identity surfaces through `LoadState().CartridgeStatus` and a warning banner with explicit `AdoptActiveCartridge` (keep saved content) and `StartNewCampaign` choices.
+- Adopting updates only campaign identity; saved hex content is untouched.
+- Tests cover stable hashes, formatting-only changes, file-byte hashing, starter identity, every mismatch field, service JSON serialization, mismatch detection, and adopt behavior.
+- Verified with `make check`.

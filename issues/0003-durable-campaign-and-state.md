@@ -1,6 +1,6 @@
 # ISSUE-0003: Durable campaign lifecycle and state hydration
 
-- **Status:** open
+- **Status:** done
 - **Priority:** P0
 - **Area:** app
 - **Depends on:** 0001, 0002, 0004
@@ -27,3 +27,15 @@ The app currently opens an in-memory database and renders hardcoded JavaScript s
 ## Notes
 
 Keep the snapshot shape explicit and versionable. Do not expose hidden encounter details in any player-facing payload added later.
+
+## Resolution
+
+- `main` resolves the platform user config directory (`rpgdeck/rpgdeck.sqlite`) and supports `-data` for portable or temporary runs.
+- The service seeds a default campaign, 37 hexes, two clocks, two rumours, and an initial log entry on first run only.
+- `LoadState()` returns campaign, sanitized hexes, clocks, rumours, recent log, cartridge info, build info, and cartridge identity status.
+- The frontend hydrates every pane from the snapshot; hardcoded campaign, clock, rumour, and log seed data was removed.
+- Hex stocking, reveal, log append, and log clear are Go bindings that persist immediately.
+- Fogged hexes have encounter text and notes stripped before leaving Go.
+- Cartridge mismatch warning offers continue-with-new-content or start-new-campaign.
+- Tests cover first-run seeding, no duplicate campaign, stock/reveal persistence, masking, mismatch/adopt, reset, log clear, JSON serialization, and close/reopen restart survival.
+- Verified with `make check`.

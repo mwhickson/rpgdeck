@@ -2,6 +2,17 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-06 — Durable Campaign and Cartridge Identity
+* **Cartridge identity:** `ParseBytes`, `LoadFile`, and `Starter` now compute a SHA-256 hash over the raw TOML bytes. `cartridge.Identity` and `CompareIdentity` report changed id, version, or hash fields.
+* **Campaign lifecycle:** `main` opens a real SQLite file under the platform user config directory, with a `-data` override. First run seeds a campaign, 37 hexes, clocks, rumours, and an initial log entry; later runs load it without duplication.
+* **State hydration:** Added `LoadState()` and replaced the frontend's hardcoded campaign, hex, clock, rumour, and log state with a Go snapshot. Stocking, reveal, log append, and log clear persist immediately.
+* **Spoiler safety:** Fogged hexes have encounter text and notes stripped in Go before the snapshot reaches the browser.
+* **Mismatch flow:** A changed cartridge raises a visible warning with two explicit choices: continue with the new cartridge (identity updated, saved content retained) or start a new campaign.
+* **Tests:** Added cartridge hash/mismatch tests, service identity tests, first-run seeding, no-duplicate restart, stock/reveal masking, adopt/reset, log clear, and a file-backed close/reopen restart test. Frontend contract tests pass with the new DOM ids and bindings.
+* **Docs:** Marked `ISSUE-0004` and `ISSUE-0003` done with resolutions; refreshed the planning snapshot and README run instructions.
+* **Verification:** `make check` passes across all packages and `go build ./...` succeeds.
+* **Open Questions:** None. Slice 3 starts with `ISSUE-0005` (cartridge rules wiring) and `ISSUE-0006` (exploration loop).
+
 ## 2026-12-06 — Persistence Foundation
 * **Migrations:** Replaced the bootstrap `schema.sql` with embedded, ordered SQL migrations in `internal/db/migrations/`. `PRAGMA user_version` tracks state; each migration and version bump commit in one transaction. A newer-than-supported database refuses to open.
 * **Schema:** Added `rumours`, `campaigns.cartridge_version`, `campaigns.cartridge_hash`, and indexes for log ordering, hex state, and rumour status.
