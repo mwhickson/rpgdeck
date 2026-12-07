@@ -1,0 +1,193 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/mwhickson/rpgdeck/internal/repo"
+)
+
+// encounterMarker separates the player-safe part of a log summary from the
+// hidden encounter text the backend appends for solo/GM use.
+const encounterMarker = "; encounter:"
+
+// ExportMarkdown renders the full solo session log as deterministic Markdown.
+// Structured details are included for the solo/GM record.
+func (s *Service) ExportMarkdown() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.exportMarkdown(false)
+}
+
+// ExportPlayerMarkdown renders a player-safe export. It keeps summaries but
+// strips hidden encounter text and omits structured GM-only details.
+func (s *Service) ExportPlayerMarkdown() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.exportMarkdown(true)
+}
+
+func (s *Service) exportMarkdown(playerSafe bool) (string, error) {
+	ctx := context.Background()
+	rp := repo.New(s.db)
+	campaign, err := currentCampaign(ctx, rp)
+	if err != nil {
+		return "", err
+	}
+	entries, err := rp.ListLog(ctx, campaign.ID, 0)
+	if err != nil {
+		return "", err
+	}
+
+	info := s.Info()
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\n", escapeInline(campaign.Name))
+	fmt.Fprintf(&b, "- Campaign ID: `%s`\n", campaign.ID)
+	fmt.Fprintf(&b, "- Cartridge: %s (`%s`) v%s\n", escapeInline(info.Name), info.ID, info.Version)
+	fmt.Fprintf(&b, "- Cartridge hash: `%s`\n", info.Hash)
+	fmt.Fprintf(&b, "- World: day %d, watch %d of %d\n", campaign.WorldDay, campaign.WorldWatch, watchesPerDay)
+	b.WriteString("\n## Session Log\n")
+
+	if len(entries) == 0 {
+		b.WriteString("\n_No entries recorded._\n")
+		return b.String(), nil
+	}
+
+	for _, entry := range entries {
+		fmt.Fprintf(&b, "\n### %s - %s\n\n", strings.TrimSpace(entry.Timestamp), entryLabel(entry.EntryType))
+		fmt.Fprintf(&b, "%s\n", escapeInline(visibleSummary(entry.Summary)))
+		if playerSafe {
+			continue
+		}
+		if details := renderDetails(entry); details != "" {
+			b.WriteString("\n")
+			b.WriteString(strings.TrimRight(details, "\n"))
+			b.WriteString("\n")
+		}
+	}
+
+	return b.String(), nil
+}
+
+func entryLabel(entryType string) string {
+	switch entryType {
+	case repo.EntryTypeMove:
+		return "Move"
+	case repo.EntryTypeRoll:
+		return "Roll"
+	case repo.EntryTypeOracle:
+		return "Oracle"
+	case repo.EntryTypeClock:
+		return "Clock"
+	case repo.EntryTypeNote:
+		return "Note"
+	default:
+		trimmed := strings.TrimSpace(entryType)
+		if trimmed == "" {
+			return "Note"
+		}
+		return strings.ToUpper(trimmed[:1]) + trimmed[1:]
+	}
+}
+
+func renderDetails(entry repo.SessionLog) string {
+	raw := strings.TrimSpace(entry.DetailsJSON)
+	if raw == "" || raw == "{}" {
+		return ""
+	}
+
+	switch entry.EntryType {
+	case repo.EntryTypeMove:
+		var details moveDetails
+		if err := json.Unmarshal([]byte(raw), &details); err == nil {
+			return renderMoveDetails(details)
+		}
+	case repo.EntryTypeNote:
+		var check EncounterCheck
+		if err := json.Unmarshal([]byte(raw), &check); err == nil && check.Chance != "" {
+			return renderEncounterCheck(check)
+		}
+	}
+
+	return fmt.Sprintf("```json\n%s\n```", raw)
+}
+
+func renderMoveDetails(details moveDetails) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "- From: %s\n", hexLabel(details.FromQ, details.FromR))
+	fmt.Fprintf(&b, "- To: %s\n", hexLabel(details.ToQ, details.ToR))
+	fmt.Fprintf(&b, "- Day %d, watch %d\n", details.Day, details.Watch)
+	if details.DayRollover {
+		b.WriteString("- Day rolled over\n")
+	}
+	b.WriteString("\n")
+	b.WriteString(renderEncounterCheck(details.Encounter))
+	return b.String()
+}
+
+func renderEncounterCheck(check EncounterCheck) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "- Watch check: %s -> %d (target %d, rolls %s)\n",
+		check.Chance, check.Total, check.Target, joinInts(check.Rolls))
+	if check.Triggered {
+		fmt.Fprintf(&b, "- Encounter: %s\n", check.Encounter)
+	} else {
+		b.WriteString("- No encounter\n")
+	}
+	return b.String()
+}
+
+func joinInts(values []int) string {
+	parts := make([]string, len(values))
+	for i, v := range values {
+		parts[i] = strconv.Itoa(v)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// visibleSummary removes the hidden encounter text that the solo log appends
+// after the encounterMarker. Encounter text is rendered from structured details
+// in the full export and omitted entirely from the player export.
+func visibleSummary(summary string) string {
+	lower := strings.ToLower(summary)
+	if i := strings.Index(lower, encounterMarker); i >= 0 {
+		return strings.TrimSpace(summary[:i])
+	}
+	return summary
+}
+
+// escapeInline escapes Markdown control characters so log text renders
+// literally instead of being interpreted as formatting or raw HTML.
+func escapeInline(text string) string {
+	var b strings.Builder
+	b.Grow(len(text) + 8)
+	for i, r := range text {
+		switch r {
+		case '\\', '`', '*', '_', '{', '}', '[', ']', '|', '#':
+			b.WriteByte('\\')
+		case '<':
+			// Escape only HTML-ish angle brackets; leave comparisons like <=
+			// readable.
+			if i+1 < len(text) && isHTMLStart(text[i+1]) {
+				b.WriteByte('\\')
+			}
+		case '>', '-', '+':
+			// Escape block markers only when they start the line.
+			if i == 0 {
+				b.WriteByte('\\')
+			}
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func isHTMLStart(c byte) bool {
+	return c == '/' || c == '!' || c == '?' ||
+		(c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}

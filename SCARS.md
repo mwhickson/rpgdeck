@@ -28,6 +28,10 @@
   - **Context:** Solo exploration ticks mutate `campaigns`, `hexes`, `clocks`, and `session_log` simultaneously.
   - **Occurred:** `2026-12-05T15:30:00Z`
 
+- **Pin Timestamps in Golden Exports:** Normalize stored `session_log.timestamp` values in golden tests before comparing rendered Markdown; live `nowUTC()` writes make byte-for-byte output nondeterministic.
+  - **Context:** Markdown export goldens cover the whole log, and entries are written with wall-clock timestamps during gameplay.
+  - **Occurred:** `2026-12-07T04:13:26Z`
+
 ## Rules Engine & Dice (`internal/engine`)
 - **Guard Recursive Table Lookups:** Enforce a hard maximum recursion depth (e.g., `maxDepth = 10`) when resolving `{table:name}` tokens in TOML cartridges so malformed or circular user tables fail gracefully with an error instead of overflowing the stack.
   - **Context:** User-authored TOML cartridges can reference sub-tables arbitrarily.

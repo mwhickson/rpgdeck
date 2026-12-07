@@ -8,8 +8,9 @@
 - **Engine primitives:** dice expressions (including `NdS<=T`), cartridge-driven oracle checks and encounter chances, axial hex math, cartridge parsing, weighted tables, and recursive table expansion exist.
 - **Persistence:** versioned migrations, an `internal/repo` CRUD layer, cartridge identity hashing, and a durable campaign lifecycle exist. `main` opens a real SQLite file, and the frontend hydrates from a Go snapshot.
 - **Exploration:** adjacent movement, a three-watch day, watch/day rollover, supply/faction clock ticks, cartridge watch encounters, server-side stocking/reveal, and backend spoiler masking are implemented transactionally. The ten-move integration test and forced-rollback test pass.
+- **Export:** the session log exports as deterministic Markdown from Go (`ExportMarkdown`), with a player-safe variant (`ExportPlayerMarkdown`) that strips hidden encounter text and structured details. Golden tests cover ordering, type rendering, and escaping.
 - **UI:** the three-pane shell, responsive tabs, SVG board, and session log render from backend state. Cartridge mismatches show an explicit continue/new-campaign choice.
-- **Next milestone:** Markdown session export and release packaging (`ISSUE-0007`, `ISSUE-0008`).
+- **Next milestone:** release workflow and packaging (`ISSUE-0008`), then the v0.1 playtest.
 
 ## Non-negotiable constraints
 
@@ -99,18 +100,18 @@
 **Goal:** make the solo loop useful beyond a single session and ship it.
 
 **Scope:**
-- Markdown session export with golden-file tests.
+- Markdown session export with golden-file tests. (done)
 - Release workflow and artifact checksums.
 - Runtime dependency documentation.
 - Final v0.1 playtest notes.
 
 **Acceptance:**
-- Export ordering and formatting are deterministic.
+- Export ordering and formatting are deterministic. (verified)
 - Linux and Windows artifacts carry the same build metadata.
 - `rpgdeck -version` matches the published build.
 - A 30-minute solo session can be exported and read back.
 
-**Issues:** [ISSUE-0007](../issues/0007-markdown-session-export.md), [ISSUE-0008](../issues/0008-release-workflow.md)
+**Issues:** [ISSUE-0007](../issues/0007-markdown-session-export.md) (done), [ISSUE-0008](../issues/0008-release-workflow.md)
 
 ## Cross-cutting concerns
 
@@ -192,6 +193,6 @@ See `docs/RELEASING.md` for the exact workflow.
 4. [ISSUE-0003](../issues/0003-durable-campaign-and-state.md): durable campaign and state hydration.
 5. [ISSUE-0005](../issues/0005-cartridge-rules-wiring.md): wire oracle, encounter chance, and roll-under parsing. (done)
 6. [ISSUE-0006](../issues/0006-exploration-loop.md): exploration loop and state separation. (done)
-7. [ISSUE-0007](../issues/0007-markdown-session-export.md): Markdown export.
+7. [ISSUE-0007](../issues/0007-markdown-session-export.md): Markdown export. (done)
 8. [ISSUE-0008](../issues/0008-release-workflow.md): release workflow and packaging.
 9. [ISSUE-0009](../issues/0009-browser-smoke-tests.md): optional browser smoke tests.

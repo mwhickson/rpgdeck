@@ -56,9 +56,13 @@
           <div class="pane log-pane">
             <div class="pane-header">
               <span class="pane-title">SESSION LOG</span>
-              <button id="btn-clear-log" type="button">CLEAR VIEW</button>
+              <span class="pane-actions">
+                <button id="btn-export-log" type="button">EXPORT MD</button>
+                <button id="btn-clear-log" type="button">CLEAR VIEW</button>
+              </span>
             </div>
             <div id="session-log" class="log-stream" role="log" aria-live="polite"></div>
+            <pre id="export-output" class="export-output" hidden aria-live="polite"></pre>
           </div>
         </section>
 

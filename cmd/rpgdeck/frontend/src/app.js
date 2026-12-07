@@ -228,6 +228,22 @@ async function handleClearLog() {
   }
 }
 
+async function handleExportLog() {
+  const output = document.getElementById("export-output");
+  if (!output.hidden) {
+    output.textContent = "";
+    output.hidden = true;
+    return;
+  }
+  try {
+    const markdown = await backend().ExportMarkdown();
+    output.textContent = markdown;
+    output.hidden = false;
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
+}
+
 function renderTopbar() {
   document.getElementById("campaign-name").textContent = state.campaignName;
   document.getElementById("cartridge-name").textContent = state.cartridgeName;
@@ -385,6 +401,7 @@ function bindEvents() {
   document.getElementById("btn-adopt-cartridge").addEventListener("click", handleAdoptCartridge);
   document.getElementById("btn-new-campaign").addEventListener("click", handleNewCampaign);
   document.getElementById("btn-clear-log").addEventListener("click", handleClearLog);
+  document.getElementById("btn-export-log").addEventListener("click", handleExportLog);
 
   document.querySelectorAll("[data-mobile-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
