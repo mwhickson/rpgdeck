@@ -68,7 +68,7 @@ Start from `internal/cartridge/starter.toml` when building a custom cartridge. S
 - A day is three watches. Supply clocks advance every watch; faction clocks advance when the day rolls over. Both clamp at their maximum.
 - `ROLL ENCOUNTER` stocks the selected hex without revealing it. `REVEAL HEX` exposes its stored encounter.
 - `SPOILERS: MASKED` hides stocked encounters until the hex is revealed. Toggle it off to inspect solo/GM content. The mask is a session preference and returns to masked on restart.
-- `EXPORT MD` renders the session log as Markdown in the log pane. The service also exposes a player-safe export that redacts hidden encounter text.
+- `EXPORT MD` writes the session log to `<data-dir>/exports/session_<campaign>_<timestamp>.md` and shows the path in the log pane. The service also exposes a player-safe export that redacts hidden encounter text.
 
 ## Building
 

@@ -34,10 +34,11 @@ Keep export in Go. The frontend should only request the export and save or displ
 - Move entries expand from `details_json` into from/to, day/watch, rollover, and watch-check lines. Note entries that carry `EncounterCheck` details expand the same way.
 - Structured details are emitted only in the full export; generic details fall back to a JSON fence.
 - Inline text escapes Markdown control characters and HTML-ish angle brackets; leading block markers (`>`, `-`, `+`) are escaped so summaries cannot restructure the document.
-- The `EXPORT MD` button requests the full export and displays it in a scrollable `<pre>`; clicking again hides it.
+- The `EXPORT MD` button saves the full export to `<data-dir>/exports/session_<campaign>_<timestamp>.md`, then displays the absolute path plus Markdown in a scrollable `<pre>`; clicking again hides it.
+- `SaveMarkdownExport()` creates the export directory, writes the file, and returns the path and content. `main` configures it from the active data directory, so `-data` overrides carry over.
 - Golden tests pin stored log timestamps and cover ordering, distinct entry types, details expansion, and escaping. Separate tests assert determinism and that the player export omits GM-only encounter text and details.
 - `make check` and `go build ./...` pass.
 
 ## Resolution
 
-Delivered 2026-12-06. Markdown export is available from the session-log pane and via the two service methods. The full export is for the solo/GM record; `ExportPlayerMarkdown` is the player-safe path for future sharing flows.
+Delivered 2026-12-06. Markdown export is available from the session-log pane and is written to `<data-dir>/exports/session_<campaign>_<timestamp>.md`. The full export is for the solo/GM record; `ExportPlayerMarkdown` is the player-safe path for future sharing flows.

@@ -76,6 +76,46 @@ func TestExportIsDeterministic(t *testing.T) {
 	}
 }
 
+func TestSaveMarkdownExportWritesFile(t *testing.T) {
+	svc := exportFixture(t)
+	dir := t.TempDir()
+	svc.SetExportDir(dir)
+
+	result, err := svc.SaveMarkdownExport()
+	if err != nil {
+		t.Fatalf("SaveMarkdownExport: %v", err)
+	}
+	if filepath.Dir(result.Path) != dir {
+		t.Errorf("export path %q is not inside %q", result.Path, dir)
+	}
+	if !strings.HasSuffix(result.Path, ".md") {
+		t.Errorf("export path %q does not end in .md", result.Path)
+	}
+
+	data, err := os.ReadFile(result.Path)
+	if err != nil {
+		t.Fatalf("read export: %v", err)
+	}
+	if string(data) != result.Markdown {
+		t.Error("saved file does not match the returned Markdown")
+	}
+	full, err := svc.ExportMarkdown()
+	if err != nil {
+		t.Fatalf("ExportMarkdown: %v", err)
+	}
+	if result.Markdown != full {
+		t.Error("saved export does not match ExportMarkdown output")
+	}
+}
+
+func TestSaveMarkdownExportRequiresDirectory(t *testing.T) {
+	svc := exportFixture(t)
+
+	if _, err := svc.SaveMarkdownExport(); err == nil {
+		t.Fatal("SaveMarkdownExport succeeded without a configured directory")
+	}
+}
+
 func exportFixture(t *testing.T) *Service {
 	t.Helper()
 

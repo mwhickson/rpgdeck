@@ -3,9 +3,13 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mwhickson/rpgdeck/internal/repo"
 )
@@ -14,13 +18,28 @@ import (
 // hidden encounter text the backend appends for solo/GM use.
 const encounterMarker = "; encounter:"
 
+// MarkdownExport reports where a saved export landed and returns its content.
+type MarkdownExport struct {
+	Path     string `json:"path"`
+	Markdown string `json:"markdown"`
+}
+
+// SetExportDir configures the directory SaveMarkdownExport writes into.
+func (s *Service) SetExportDir(dir string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.exportDir = strings.TrimSpace(dir)
+}
+
 // ExportMarkdown renders the full solo session log as deterministic Markdown.
 // Structured details are included for the solo/GM record.
 func (s *Service) ExportMarkdown() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.exportMarkdown(false)
+	markdown, _, err := s.exportMarkdown(false)
+	return markdown, err
 }
 
 // ExportPlayerMarkdown renders a player-safe export. It keeps summaries but
@@ -29,19 +48,46 @@ func (s *Service) ExportPlayerMarkdown() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.exportMarkdown(true)
+	markdown, _, err := s.exportMarkdown(true)
+	return markdown, err
 }
 
-func (s *Service) exportMarkdown(playerSafe bool) (string, error) {
+// SaveMarkdownExport writes the full solo export to the configured export
+// directory and returns the path plus the rendered Markdown.
+func (s *Service) SaveMarkdownExport() (MarkdownExport, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	markdown, campaign, err := s.exportMarkdown(false)
+	if err != nil {
+		return MarkdownExport{}, err
+	}
+	if s.exportDir == "" {
+		return MarkdownExport{}, errors.New("export directory is not configured")
+	}
+	if err := os.MkdirAll(s.exportDir, 0o755); err != nil {
+		return MarkdownExport{}, fmt.Errorf("create export directory: %w", err)
+	}
+
+	name := fmt.Sprintf("session_%s_%s.md",
+		sanitizeFilename(campaign.ID), time.Now().Format("20060102-150405"))
+	path := filepath.Join(s.exportDir, name)
+	if err := os.WriteFile(path, []byte(markdown), 0o644); err != nil {
+		return MarkdownExport{}, fmt.Errorf("write export: %w", err)
+	}
+	return MarkdownExport{Path: path, Markdown: markdown}, nil
+}
+
+func (s *Service) exportMarkdown(playerSafe bool) (string, repo.Campaign, error) {
 	ctx := context.Background()
 	rp := repo.New(s.db)
 	campaign, err := currentCampaign(ctx, rp)
 	if err != nil {
-		return "", err
+		return "", repo.Campaign{}, err
 	}
 	entries, err := rp.ListLog(ctx, campaign.ID, 0)
 	if err != nil {
-		return "", err
+		return "", repo.Campaign{}, err
 	}
 
 	info := s.Info()
@@ -55,7 +101,7 @@ func (s *Service) exportMarkdown(playerSafe bool) (string, error) {
 
 	if len(entries) == 0 {
 		b.WriteString("\n_No entries recorded._\n")
-		return b.String(), nil
+		return b.String(), campaign, nil
 	}
 
 	for _, entry := range entries {
@@ -71,7 +117,24 @@ func (s *Service) exportMarkdown(playerSafe bool) (string, error) {
 		}
 	}
 
-	return b.String(), nil
+	return b.String(), campaign, nil
+}
+
+func sanitizeFilename(value string) string {
+	var b strings.Builder
+	for _, r := range value {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if out == "" {
+		return "campaign"
+	}
+	return out
 }
 
 func entryLabel(entryType string) string {

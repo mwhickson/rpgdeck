@@ -8,7 +8,7 @@
 - **Engine primitives:** dice expressions (including `NdS<=T`), cartridge-driven oracle checks and encounter chances, axial hex math, cartridge parsing, weighted tables, and recursive table expansion exist.
 - **Persistence:** versioned migrations, an `internal/repo` CRUD layer, cartridge identity hashing, and a durable campaign lifecycle exist. `main` opens a real SQLite file, and the frontend hydrates from a Go snapshot.
 - **Exploration:** adjacent movement, a three-watch day, watch/day rollover, supply/faction clock ticks, cartridge watch encounters, server-side stocking/reveal, and backend spoiler masking are implemented transactionally. The ten-move integration test and forced-rollback test pass.
-- **Export:** the session log exports as deterministic Markdown from Go (`ExportMarkdown`), with a player-safe variant (`ExportPlayerMarkdown`) that strips hidden encounter text and structured details. Golden tests cover ordering, type rendering, and escaping.
+- **Export:** the session log exports as deterministic Markdown from Go (`ExportMarkdown`), with a player-safe variant (`ExportPlayerMarkdown`) that strips hidden encounter text and structured details. `EXPORT MD` writes `session_<campaign>_<timestamp>.md` under `<data-dir>/exports/`. Golden tests cover ordering, type rendering, and escaping.
 - **UI:** the three-pane shell, responsive tabs, SVG board, and session log render from backend state. Cartridge mismatches show an explicit continue/new-campaign choice.
 - **Next milestone:** release workflow and packaging (`ISSUE-0008`), then the v0.1 playtest.
 

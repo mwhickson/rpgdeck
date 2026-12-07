@@ -72,6 +72,7 @@ func main() {
 	}
 
 	svc := app.NewService(conn, cart)
+	svc.SetExportDir(filepath.Join(dir, "exports"))
 
 	err = wails.Run(&options.App{
 		Title:  "rpgdeck",

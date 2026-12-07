@@ -230,15 +230,19 @@ async function handleClearLog() {
 
 async function handleExportLog() {
   const output = document.getElementById("export-output");
+  const logStream = document.getElementById("session-log");
   if (!output.hidden) {
     output.textContent = "";
     output.hidden = true;
+    logStream.hidden = false;
     return;
   }
   try {
-    const markdown = await backend().ExportMarkdown();
-    output.textContent = markdown;
+    const result = await backend().SaveMarkdownExport();
+    appendLog("FILE", `Saved ${result.path}`);
+    output.textContent = `Saved to ${result.path}\n\n${result.markdown}`;
     output.hidden = false;
+    logStream.hidden = true;
   } catch (err) {
     appendLog("ERR", errorMessage(err));
   }

@@ -20,6 +20,7 @@ type Service struct {
 	mu          sync.Mutex
 	rng         *rand.Rand
 	spoilerMask bool
+	exportDir   string
 }
 
 type CartridgeInfo struct {

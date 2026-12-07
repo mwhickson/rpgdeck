@@ -7,10 +7,10 @@
 * **Player-safe path:** `ExportPlayerMarkdown()` keeps summaries but strips hidden encounter text and omits structured `details_json`, so no GM-only content crosses into a shareable export.
 * **Entry rendering:** `Move`, `Roll`, `Oracle`, `Clock`, and `Note` get distinct headings. Move details expand to from/to, day/watch, rollover, and watch-check lines; note entries carrying an `EncounterCheck` expand the same way.
 * **Escaping:** Inline text escapes Markdown control characters and HTML-ish angle brackets; leading block markers are escaped so a summary cannot restructure the document.
-* **UI:** Added `EXPORT MD` to the session-log pane. It requests the export and displays it in a scrollable `<pre>`; clicking again hides it. No file dialog or Node tooling involved.
-* **Determinism:** Golden tests pin stored log timestamps before comparing, then assert ordering, type rendering, details expansion, and escaping. Separate tests assert repeat exports match and that the player export omits GM-only text and details.
+* **UI:** Added `EXPORT MD` to the session-log pane. It writes the full export next to the database under `exports/`, then shows the absolute path and Markdown in a scrollable `<pre>`; clicking again hides it. No file dialog or Node tooling involved.
+* **Determinism:** Golden tests pin stored log timestamps before comparing, then assert ordering, type rendering, details expansion, and escaping. Separate tests assert repeat exports match, the player export omits GM-only text and details, and the saved file matches the returned Markdown.
 * **Verification:** `make check` passes and `go build ./...` succeeds. `ISSUE-0007` is done.
-* **Open question:** The spec sketches `exports/session_*.md` on disk; v0.1 displays the export in-app per the issue note. A save-to-file flow can be added with `ISSUE-0008` packaging if desired.
+* **Open question:** Exports are written to `<data-dir>/exports/` (default `~/.config/rpgdeck/exports/` on Linux) rather than a user-chosen folder. A native save dialog can be added later if needed.
 
 ## 2026-12-06 — Solo Exploration Loop
 * **Movement:** `MoveParty(q,r)` rejects same-hex, non-adjacent, and off-board destinations. A valid move stocks and reveals the destination, spends one watch, checks the cartridge watch encounter, appends a log entry with details JSON, and updates the campaign in one transaction.
