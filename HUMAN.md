@@ -2,6 +2,15 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-06 — Persistence Foundation
+* **Migrations:** Replaced the bootstrap `schema.sql` with embedded, ordered SQL migrations in `internal/db/migrations/`. `PRAGMA user_version` tracks state; each migration and version bump commit in one transaction. A newer-than-supported database refuses to open.
+* **Schema:** Added `rumours`, `campaigns.cartridge_version`, `campaigns.cartridge_hash`, and indexes for log ordering, hex state, and rumour status.
+* **Repository:** Added `internal/repo` with `Repo`/`Tx`, CRUD for campaigns, hexes, clocks, rumours, and session log, `ErrNotFound` semantics, and `WithTx` commit/rollback handling.
+* **Tests:** Added fresh, idempotent, upgrade-from-v1, newer-schema, cascade, transaction rollback, and close/reopen tests. File-backed restart persistence is verified.
+* **Docs:** Marked `ISSUE-0001` and `ISSUE-0002` done with resolution notes, refreshed the planning snapshot, and added `internal/repo` to the README layout.
+* **Verification:** `make check` passes (vet plus race tests across all packages) and `go build ./...` succeeds.
+* **Open Questions:** None. Next is `ISSUE-0004` (cartridge content hashing), then `ISSUE-0003` (durable campaign and state hydration).
+
 ## 2026-12-06 — Planning and Local Issue Workflow
 * **Planning:** Added `docs/PLANNING.md` with the current status snapshot, four delivery slices, cross-cutting concerns, decisions, specification reconciliation, and near-term order.
 * **Testing:** Added `docs/TESTING.md` documenting test boundaries, frontend contract invariants, fuzz commands, and optional browser smoke-test constraints.

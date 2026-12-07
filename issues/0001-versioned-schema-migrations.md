@@ -1,6 +1,6 @@
 # ISSUE-0001: Versioned schema migrations and schema alignment
 
-- **Status:** open
+- **Status:** done
 - **Priority:** P0
 - **Area:** db
 - **Depends on:** none
@@ -34,3 +34,12 @@ Approved schema changes:
 ## Notes
 
 Keep migrations small, ordered, and transactional. Prefer SQL files or Go migration steps with tests, not ad hoc table creation scattered through repositories.
+
+## Resolution
+
+- Replaced `schema.sql` with embedded, ordered SQL migrations in `internal/db/migrations/`.
+- `Open` applies connection pragmas (WAL, foreign keys, busy timeout) and runs `Migrate`.
+- `PRAGMA user_version` tracks the schema version; each migration and its version bump commit in one transaction.
+- A database newer than the binary refuses to open with a clear error.
+- Fresh, idempotent, upgrade-from-v1, file-backed restart, cascade, and newer-schema tests live in `internal/db/sqlite_test.go`.
+- Verified with `go test -race ./internal/db`.

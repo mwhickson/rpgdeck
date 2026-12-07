@@ -2,13 +2,13 @@
 
 > Living roadmap and decision log. Task-level state lives in `issues/`; this document explains the sequence, boundaries, and cross-cutting risks.
 
-## Status snapshot (2026-12-05)
+## Status snapshot (2026-12-06)
 
 - **Build and workflow:** `make check`, CI, Go-side frontend contract tests, fuzz seeds, build metadata, and local-only version display are in place.
 - **Engine primitives:** dice expressions, oracle checks, axial hex math, cartridge parsing, weighted tables, and recursive table expansion exist.
-- **Persistence:** the SQLite schema exists, but there is no repository layer. `main` opens `:memory:` and does not create or load a campaign.
+- **Persistence:** versioned migrations and an `internal/repo` CRUD layer with transaction support exist. `main` still opens `:memory:` and does not create or load a campaign.
 - **UI:** the three-pane shell, responsive tabs, SVG board, and event wiring render, but the state is still held in browser JavaScript.
-- **Next milestone:** a durable v0.1 solo loop. The first step is the persistence foundation.
+- **Next milestone:** a durable v0.1 solo loop, starting with cartridge identity and state hydration.
 
 ## Non-negotiable constraints
 
@@ -28,7 +28,7 @@
 - Build metadata is embedded from `git describe` and shown locally.
 - Fuzz seeds cover dice and cartridge parsing.
 
-### Slice 1 — Persistence foundation (next)
+### Slice 1 — Persistence foundation (done)
 
 **Goal:** make campaign state durable and testable before adding more UI behavior.
 
@@ -53,7 +53,7 @@
 
 **Issues:** [ISSUE-0001](../issues/0001-versioned-schema-migrations.md), [ISSUE-0002](../issues/0002-repository-layer.md)
 
-### Slice 2 — Durable campaign and state hydration
+### Slice 2 — Durable campaign and state hydration (next)
 
 **Goal:** stop losing state on restart and make the Go service the source of truth.
 

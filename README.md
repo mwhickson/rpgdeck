@@ -24,7 +24,8 @@ cmd/rpgdeck/          Wails entrypoint and embedded frontend
 internal/app/         Wails-bound application service
 internal/buildinfo/   Build version, commit, and timestamp
 internal/cartridge/   TOML parsing, weighted tables, embedded starter
-internal/db/          SQLite connection and schema
+internal/db/          SQLite connection, pragmas, and versioned migrations
+internal/repo/        Campaign, hex, clock, rumour, and log persistence
 internal/dice/        Dice expressions and oracle rolls
 internal/hex/         Axial hex math
 cartridges/           User-supplied rules-as-data cartridges

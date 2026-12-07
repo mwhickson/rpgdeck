@@ -1,6 +1,6 @@
 # ISSUE-0002: Repository layer for campaign state
 
-- **Status:** open
+- **Status:** done
 - **Priority:** P0
 - **Area:** db
 - **Depends on:** 0001
@@ -26,3 +26,13 @@ The schema exists, but no code creates campaigns, hexes, clocks, rumours, or ses
 ## Notes
 
 Keep repositories narrow. Domain rules (movement cost, watch rollover, encounter selection) belong in an engine/service layer, not in SQL helpers.
+
+## Resolution
+
+- Added `internal/repo` with `Repo` and transaction-scoped `Tx`.
+- CRUD covers campaigns, hexes, clocks, rumours, and the session log.
+- `Repo.WithTx` commits on nil, rolls back on error or panic, and runs multi-row writes atomically.
+- Missing rows wrap `repo.ErrNotFound`; delete operations report zero affected rows as not found.
+- `ListLog` returns chronological entries and supports a recent-N limit.
+- Tests cover create/read/update/delete, foreign-key cascade, transaction rollback including FK failure, and close/reopen persistence on a real file.
+- Verified with `go test -race ./internal/repo ./internal/db`.
