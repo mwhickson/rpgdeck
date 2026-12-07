@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 	"github.com/mwhickson/rpgdeck/internal/dice"
@@ -91,6 +92,19 @@ func ParseBytes(data []byte) (Cartridge, error) {
 		}
 		if tbl.totalWeight() <= 0 {
 			return Cartridge{}, fmt.Errorf("table %q total weight must be positive", name)
+		}
+	}
+	if chance := strings.TrimSpace(c.Meta.WatchEncounterChance); chance != "" {
+		if err := dice.ValidateRollUnder(chance); err != nil {
+			return Cartridge{}, fmt.Errorf("meta.watch_encounter_chance: %w", err)
+		}
+	}
+	for name, target := range c.Oracle.Tiers {
+		if strings.TrimSpace(name) == "" {
+			return Cartridge{}, errors.New("oracle tier name must not be empty")
+		}
+		if target < 0 {
+			return Cartridge{}, fmt.Errorf("oracle tier %q target must not be negative", name)
 		}
 	}
 	c.Hash = contentHash(data)

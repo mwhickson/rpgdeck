@@ -9,7 +9,10 @@ import (
 	"strings"
 )
 
-var diceExprRe = regexp.MustCompile(`^\s*(\d+)[dD](\d+)\s*([+-]\s*\d+)?\s*$`)
+var (
+	diceExprRe      = regexp.MustCompile(`^\s*(\d+)[dD](\d+)\s*([+-]\s*\d+)?\s*$`)
+	rollUnderExprRe = regexp.MustCompile(`^\s*(\d+)[dD](\d+)\s*<=\s*(\d+)\s*$`)
+)
 
 // RollResult holds detailed roll output for UI and session logging.
 type RollResult struct {
@@ -96,8 +99,71 @@ func RollUnder(rng *rand.Rand, expr string, target int) (RollUnderResult, error)
 	}, nil
 }
 
-// AskOracle evaluates a 3d6 roll-under likelihood check with twist flags on doubles/extremes.
-func AskOracle(rng *rand.Rand, likelihood string, target int) (OracleResult, error) {
+type rollUnderExpr struct {
+	count  int
+	sides  int
+	target int
+}
+
+func parseRollUnderExpr(expr string) (rollUnderExpr, error) {
+	m := rollUnderExprRe.FindStringSubmatch(expr)
+	if m == nil {
+		return rollUnderExpr{}, fmt.Errorf("invalid roll-under expression %q (want NdS<=T)", expr)
+	}
+	count, err := strconv.Atoi(m[1])
+	if err != nil || count < 1 || count > 100 {
+		return rollUnderExpr{}, fmt.Errorf("invalid die count in %q", expr)
+	}
+	sides, err := strconv.Atoi(m[2])
+	if err != nil || sides < 2 || sides > 1000 {
+		return rollUnderExpr{}, fmt.Errorf("invalid die sides in %q", expr)
+	}
+	target, err := strconv.Atoi(m[3])
+	if err != nil || target < 0 || target > count*sides {
+		return rollUnderExpr{}, fmt.Errorf("invalid target in %q (want 0..%d)", expr, count*sides)
+	}
+	return rollUnderExpr{count: count, sides: sides, target: target}, nil
+}
+
+// ValidateRollUnder checks an NdS<=T expression without rolling.
+func ValidateRollUnder(expr string) error {
+	_, err := parseRollUnderExpr(expr)
+	return err
+}
+
+// ParseRollUnder rolls an NdS<=T expression and reports success and margin.
+func ParseRollUnder(rng *rand.Rand, expr string) (RollUnderResult, error) {
+	if rng == nil {
+		return RollUnderResult{}, errors.New("rng must not be nil")
+	}
+	parsed, err := parseRollUnderExpr(expr)
+	if err != nil {
+		return RollUnderResult{}, err
+	}
+
+	rolls := make([]int, parsed.count)
+	total := 0
+	for i := 0; i < parsed.count; i++ {
+		v := rng.Intn(parsed.sides) + 1
+		rolls[i] = v
+		total += v
+	}
+
+	return RollUnderResult{
+		RollResult: RollResult{
+			Expr:  strings.TrimSpace(expr),
+			Rolls: rolls,
+			Total: total,
+		},
+		Target:  parsed.target,
+		Success: total <= parsed.target,
+		Margin:  parsed.target - total,
+	}, nil
+}
+
+// AskOracle evaluates a roll-under likelihood check. Twists are drawn from the
+// supplied cartridge list; an empty list disables twist text.
+func AskOracle(rng *rand.Rand, likelihood string, target int, twists []string) (OracleResult, error) {
 	res, err := ParseAndRoll(rng, "3d6")
 	if err != nil {
 		return OracleResult{}, err
@@ -114,14 +180,8 @@ func AskOracle(rng *rand.Rand, likelihood string, target int) (OracleResult, err
 
 	twist := ""
 	if res.Total <= 4 || res.Total >= 17 || hasDouble {
-		if ok && hasDouble {
-			twist = "AND (favorable complication)"
-		} else if ok && !hasDouble {
-			twist = "BUT (catch or cost)"
-		} else if !ok && hasDouble {
-			twist = "AND (things escalate)"
-		} else {
-			twist = "BUT (silver lining or lead)"
+		if len(twists) > 0 {
+			twist = twists[rng.Intn(len(twists))]
 		}
 	}
 

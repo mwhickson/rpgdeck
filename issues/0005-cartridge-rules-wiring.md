@@ -1,6 +1,6 @@
 # ISSUE-0005: Wire cartridge rules into oracle and encounter checks
 
-- **Status:** open
+- **Status:** done
 - **Priority:** P1
 - **Area:** engine
 - **Depends on:** none
@@ -32,3 +32,15 @@ The starter cartridge defines `oracle.tiers`, `oracle.sparks.twists`, and `watch
 ## Notes
 
 Avoid adding a general expression language. Support the forms the cartridge contract actually needs, and validate them at load time where possible.
+
+## Resolution
+
+- `internal/dice` parses `NdS<=T` with bounded counts (1-100), sides (2-1000), and targets (0..N*S). `ValidateRollUnder` validates without rolling; `ParseRollUnder` returns rolls, total, target, success, and margin.
+- `AskOracle` takes a target and a twist list. It no longer hardcodes twist strings; an empty list disables twist text.
+- `cartridge.OracleTiers` returns tiers sorted by target with display labels; `OracleTarget` resolves names case-insensitively.
+- `Service.AskOracle(likelihood)` resolves the target from the cartridge and passes `oracle.sparks.twists`.
+- `Service.CheckWatchEncounter` parses `meta.watch_encounter_chance`, rolls it, and on success rolls an encounter from the cartridge.
+- `LoadState().oracleTiers` delivers likelihood options and labels to the UI; the frontend populates the select from that snapshot.
+- Cartridge parsing validates `watch_encounter_chance` and rejects negative oracle targets at load time.
+- Tests cover every starter tier, roll-under parsing and bounds, malformed chance strings, missing cartridges rules, twist sourcing, and service JSON output.
+- Verified with `make check`.

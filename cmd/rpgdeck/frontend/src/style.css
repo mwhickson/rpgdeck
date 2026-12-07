@@ -172,6 +172,7 @@ button[aria-pressed="true"] {
   display: flex;
   gap: 6px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .row-gap > input,

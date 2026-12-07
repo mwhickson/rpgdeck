@@ -77,7 +77,7 @@ func TestLoadStateSeedsCampaignOnce(t *testing.T) {
 	}
 }
 
-func TestStockAndRevealHexPersistAndMask(t *testing.T) {
+func TestStockAndRevealHexPersistAndPlayerMask(t *testing.T) {
 	svc := newTestService(t)
 	if _, err := svc.LoadState(); err != nil {
 		t.Fatalf("LoadState: %v", err)
@@ -87,52 +87,57 @@ func TestStockAndRevealHexPersistAndMask(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StockHex: %v", err)
 	}
-	if stocked.Hex.Terrain == "" || stocked.Hex.Landmark == "" {
-		t.Errorf("stocked hex missing content: %+v", stocked.Hex)
+	fullHex := findHex(t, stocked, 1, 0)
+	if fullHex.Terrain == "" || fullHex.Landmark == "" {
+		t.Errorf("stocked hex missing content: %+v", fullHex)
 	}
-	if stocked.Hex.EncounterGM != "" {
-		t.Errorf("fogged hex leaked encounter: %q", stocked.Hex.EncounterGM)
+	if fullHex.State != repo.HexStateFogged {
+		t.Errorf("stocked hex state = %q, want fogged", fullHex.State)
+	}
+	if fullHex.EncounterGM == "" {
+		t.Error("solo snapshot did not retain the stocked encounter for the spoiler toggle")
 	}
 
-	snapshot, err := svc.LoadState()
+	player, err := svc.LoadPlayerState()
 	if err != nil {
-		t.Fatalf("LoadState after stock: %v", err)
+		t.Fatalf("LoadPlayerState after stock: %v", err)
 	}
-	hidden := findHex(t, snapshot, 1, 0)
-	if hidden.State != repo.HexStateFogged {
-		t.Errorf("stocked hex state = %q, want fogged", hidden.State)
-	}
-	if hidden.Terrain == "" {
-		t.Error("stocked terrain did not persist")
-	}
+	hidden := findHex(t, player, 1, 0)
 	if hidden.EncounterGM != "" {
-		t.Errorf("snapshot leaked hidden encounter: %q", hidden.EncounterGM)
+		t.Errorf("player snapshot leaked hidden encounter: %q", hidden.EncounterGM)
 	}
-	if len(snapshot.Log) < 2 {
-		t.Errorf("log entries after stock = %d, want at least 2", len(snapshot.Log))
+	if len(player.Log) != 0 {
+		t.Errorf("player snapshot carried %d log entries, want 0", len(player.Log))
+	}
+	if len(stocked.Log) < 2 {
+		t.Errorf("log entries after stock = %d, want at least 2", len(stocked.Log))
 	}
 
 	revealed, err := svc.RevealHex(1, 0)
 	if err != nil {
 		t.Fatalf("RevealHex: %v", err)
 	}
-	if revealed.Hex.State != repo.HexStateRevealed {
-		t.Errorf("revealed state = %q, want revealed", revealed.Hex.State)
+	shown := findHex(t, revealed, 1, 0)
+	if shown.State != repo.HexStateRevealed {
+		t.Errorf("revealed state = %q, want revealed", shown.State)
 	}
-	if revealed.Hex.EncounterGM == "" {
+	if !shown.EncounterRevealed {
+		t.Error("revealed hex did not mark its encounter visible")
+	}
+	if shown.EncounterGM == "" {
 		t.Error("revealed hex did not expose its stored encounter")
 	}
 
-	snapshot, err = svc.LoadState()
+	player, err = svc.LoadPlayerState()
 	if err != nil {
-		t.Fatalf("LoadState after reveal: %v", err)
+		t.Fatalf("LoadPlayerState after reveal: %v", err)
 	}
-	shown := findHex(t, snapshot, 1, 0)
-	if shown.State != repo.HexStateRevealed {
-		t.Errorf("persisted state = %q, want revealed", shown.State)
+	playerShown := findHex(t, player, 1, 0)
+	if playerShown.State != repo.HexStateRevealed {
+		t.Errorf("player state = %q, want revealed", playerShown.State)
 	}
-	if shown.EncounterGM == "" {
-		t.Error("revealed encounter missing from snapshot")
+	if playerShown.EncounterGM == "" {
+		t.Error("revealed encounter missing from player snapshot")
 	}
 }
 
@@ -296,10 +301,11 @@ func TestLoadStateSurvivesRestart(t *testing.T) {
 	if _, err := svc.StockHex(1, 0); err != nil {
 		t.Fatalf("StockHex: %v", err)
 	}
-	revealed, err := svc.RevealHex(1, 0)
+	revealedSnapshot, err := svc.RevealHex(1, 0)
 	if err != nil {
 		t.Fatalf("RevealHex: %v", err)
 	}
+	revealed := findHex(t, revealedSnapshot, 1, 0)
 	if _, err := svc.LogEvent("note", "restart marker"); err != nil {
 		t.Fatalf("LogEvent: %v", err)
 	}
@@ -331,8 +337,8 @@ func TestLoadStateSurvivesRestart(t *testing.T) {
 	if hex.State != repo.HexStateRevealed {
 		t.Errorf("hex state after restart = %q, want revealed", hex.State)
 	}
-	if hex.Terrain != revealed.Hex.Terrain {
-		t.Errorf("hex terrain after restart = %q, want %q", hex.Terrain, revealed.Hex.Terrain)
+	if hex.Terrain != revealed.Terrain {
+		t.Errorf("hex terrain after restart = %q, want %q", hex.Terrain, revealed.Terrain)
 	}
 	if len(after.Clocks) != 2 || len(after.Rumours) != 2 {
 		t.Errorf("clocks/rumours after restart = %d/%d, want 2/2", len(after.Clocks), len(after.Rumours))

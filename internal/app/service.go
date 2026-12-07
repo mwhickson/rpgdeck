@@ -2,7 +2,10 @@ package app
 
 import (
 	"database/sql"
+	"errors"
+	"fmt"
 	"math/rand"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,10 +15,11 @@ import (
 )
 
 type Service struct {
-	db        *sql.DB
-	cartridge cartridge.Cartridge
-	mu        sync.Mutex
-	rng       *rand.Rand
+	db          *sql.DB
+	cartridge   cartridge.Cartridge
+	mu          sync.Mutex
+	rng         *rand.Rand
+	spoilerMask bool
 }
 
 type CartridgeInfo struct {
@@ -38,9 +42,10 @@ type CartridgeIdentityStatus struct {
 
 func NewService(conn *sql.DB, cart cartridge.Cartridge) *Service {
 	return &Service{
-		db:        conn,
-		cartridge: cart,
-		rng:       rand.New(rand.NewSource(time.Now().UnixNano())),
+		db:          conn,
+		cartridge:   cart,
+		rng:         rand.New(rand.NewSource(time.Now().UnixNano())),
+		spoilerMask: true,
 	}
 }
 
@@ -93,10 +98,65 @@ func (s *Service) RollDice(expr string) (dice.RollResult, error) {
 	return dice.ParseAndRoll(s.rng, expr)
 }
 
-func (s *Service) AskOracle(likelihood string, target int) (dice.OracleResult, error) {
+func (s *Service) AskOracle(likelihood string) (dice.OracleResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return dice.AskOracle(s.rng, likelihood, target)
+
+	target, ok := s.cartridge.OracleTarget(likelihood)
+	if !ok {
+		return dice.OracleResult{}, fmt.Errorf("unknown oracle likelihood %q", likelihood)
+	}
+	return dice.AskOracle(s.rng, likelihood, target, s.cartridge.Oracle.Sparks.Twists)
+}
+
+// EncounterCheck reports a watch encounter roll driven by the cartridge.
+type EncounterCheck struct {
+	Chance    string `json:"chance"`
+	Rolls     []int  `json:"rolls"`
+	Total     int    `json:"total"`
+	Target    int    `json:"target"`
+	Triggered bool   `json:"triggered"`
+	Encounter string `json:"encounter,omitempty"`
+}
+
+// CheckWatchEncounter evaluates the cartridge's watch encounter chance and, on
+// success, rolls an encounter from the cartridge.
+func (s *Service) CheckWatchEncounter() (EncounterCheck, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return rollWatchEncounter(s.rng, s.cartridge)
+}
+
+func rollWatchEncounter(rng *rand.Rand, cart cartridge.Cartridge) (EncounterCheck, error) {
+	chance := strings.TrimSpace(cart.Meta.WatchEncounterChance)
+	if chance == "" {
+		return EncounterCheck{}, errors.New("cartridge does not define watch_encounter_chance")
+	}
+	res, err := dice.ParseRollUnder(rng, chance)
+	if err != nil {
+		return EncounterCheck{}, fmt.Errorf("watch encounter chance: %w", err)
+	}
+
+	check := EncounterCheck{
+		Chance:    chance,
+		Rolls:     res.Rolls,
+		Total:     res.Total,
+		Target:    res.Target,
+		Triggered: res.Success,
+	}
+	if res.Success {
+		check.Encounter, err = cart.RollTable(rng, "encounter")
+		if err != nil {
+			return EncounterCheck{}, fmt.Errorf("roll encounter: %w", err)
+		}
+	}
+	return check, nil
+}
+
+// OracleTiers returns the cartridge's likelihood options for UI use.
+func (s *Service) OracleTiers() []cartridge.OracleTier {
+	return s.cartridge.OracleTiers()
 }
 
 func (s *Service) RollTable(tableName string) (string, error) {

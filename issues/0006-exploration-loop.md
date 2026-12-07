@@ -1,6 +1,6 @@
 # ISSUE-0006: Solo exploration loop and fog-of-war state transitions
 
-- **Status:** open
+- **Status:** done
 - **Priority:** P1
 - **Area:** app
 - **Depends on:** 0002, 0003, 0005
@@ -30,3 +30,18 @@ The board renders, but movement and state transitions are not implemented. All c
 ## Notes
 
 Write the transaction test before wiring the UI. UI work should consume a snapshot instead of duplicating rules.
+
+## Progress
+
+- `MoveParty(q, r)` validates board bounds and adjacency, spends one watch, stocks and reveals the destination, ticks clocks, rolls the cartridge watch encounter, appends a log entry with details JSON, and updates the campaign in one transaction. The campaign write is last so the forced-error test rolls back the hex, clock, and log writes.
+- A day is three watches. Supply clocks advance every watch; faction clocks advance on day rollover and clamp at max.
+- `LoadState()` is the full solo snapshot and keeps hidden encounter text so the spoiler toggle can work. `LoadPlayerState()` strips hidden hex content, filters clocks to player-visible entries and active rumours, and omits the log.
+- The spoiler mask is backend-owned and returned in the snapshot; the UI toggle calls `ToggleSpoilerMask()`. It is a session preference and resets to masked on restart.
+- `WatchCheck()` persists a standalone watch encounter check; the UI uses it instead of logging a raw `CheckWatchEncounter` result.
+- `StockHex`, `RevealHex`, `MoveParty`, and `WatchCheck` all return the refreshed snapshot so the frontend never duplicates state transitions.
+- Tests cover invalid moves, a ten-move loop with forced encounter triggers (day 4/watch 2, supply maxed, faction at 5, all destinations revealed and stocked), a SQLite trigger forcing a campaign update failure to verify rollback, spoiler-mask toggling, and player-payload stripping.
+- Verified with `make check` and `go build ./...`.
+
+## Resolution
+
+Human five-move GUI UAT passed on 2026-12-06: watch/day rollover, clock ticks, log entries, movement, and spoiler masking all behaved as expected. All acceptance criteria are met.

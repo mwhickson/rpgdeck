@@ -2,6 +2,29 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-06 — Solo Exploration Loop
+* **Movement:** `MoveParty(q,r)` rejects same-hex, non-adjacent, and off-board destinations. A valid move stocks and reveals the destination, spends one watch, checks the cartridge watch encounter, appends a log entry with details JSON, and updates the campaign in one transaction.
+* **Watches and clocks:** A day is three watches. Supply clocks advance every watch; faction clocks advance on day rollover; both clamp at max. The ten-move test ends at day 4/watch 2 with supply at 6 and faction at 5.
+* **Encounter handling:** Movement-triggered encounters are stored on the destination when it has none, revealed with the hex, and recorded in the session log. `WatchCheck()` adds a standalone logged watch check.
+* **Payload split:** `LoadState()` is the full solo snapshot and retains hidden hex content for the spoiler toggle. `LoadPlayerState()` strips hidden hex content, filters clocks/rumours, and omits the log.
+* **Spoiler mask:** The mask is backend-owned and returned in the snapshot; the UI toggle calls `ToggleSpoilerMask()`. It is a session preference and resets to masked on restart.
+* **UI:** Added `MOVE PARTY HERE`; stocking, reveal, watch check, movement, and spoiler toggling now apply the returned snapshot instead of mutating browser state. The session log renders backend summaries.
+* **Rollback proof:** A test installs a SQLite trigger that aborts the campaign update, then verifies the hex, clock, and log writes all roll back.
+* **Verification:** `make check` passes and `go build ./...` succeeds. Automated acceptance for `ISSUE-0006` is met.
+* **UAT:** Human five-move GUI session passed on 2026-12-06 (watch/day rollover, clock ticks, log entries, movement, spoiler masking). `ISSUE-0006` is now `done`.
+* **Open question:** The `Torches / Rations` supply clock advances toward its max each watch, which can read as "gaining supplies" rather than depleting. Confirmed working as a depletion-toward-max clock; revisit the label/direction if the display causes confusion later.
+
+## 2026-12-06 — Cartridge Rules Wiring
+* **Roll-under parsing:** `internal/dice` now parses bounded `NdS<=T` expressions via `ValidateRollUnder` and `ParseRollUnder`, returning rolls, total, target, success, and margin.
+* **Oracle from cartridge:** `AskOracle` resolves targets from `oracle.tiers` and draws twists from `oracle.sparks.twists`; hardcoded twist text is gone.
+* **Encounter chance:** `CheckWatchEncounter` parses `meta.watch_encounter_chance`, rolls it, and on success rolls a cartridge encounter.
+* **UI binding:** `LoadState().oracleTiers` ships likelihood names, labels, and targets to the frontend, which populates the oracle select from that snapshot. Added a WATCH CHECK control.
+* **Validation:** Cartridge load now rejects malformed `watch_encounter_chance` strings and negative oracle targets.
+* **Tests:** Added coverage for every starter tier, roll-under bounds and malformed expressions, twist sourcing, missing cartridge rules, service JSON output, and the new contract-test bindings.
+* **Docs:** Marked `ISSUE-0005` done with a resolution; refreshed the planning status, rules-as-data section, and near-term order.
+* **Verification:** `make check` passes and `go build ./...` succeeds.
+* **Open Questions:** None. Next is `ISSUE-0006` (exploration loop and player/GM state separation).
+
 ## 2026-12-06 — Durable Campaign and Cartridge Identity
 * **Cartridge identity:** `ParseBytes`, `LoadFile`, and `Starter` now compute a SHA-256 hash over the raw TOML bytes. `cartridge.Identity` and `CompareIdentity` report changed id, version, or hash fields.
 * **Campaign lifecycle:** `main` opens a real SQLite file under the platform user config directory, with a `-data` override. First run seeds a campaign, 37 hexes, clocks, rumours, and an initial log entry; later runs load it without duplication.

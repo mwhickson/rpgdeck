@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/mwhickson/rpgdeck/internal/buildinfo"
 	"github.com/mwhickson/rpgdeck/internal/cartridge"
+	"github.com/mwhickson/rpgdeck/internal/hex"
 	"github.com/mwhickson/rpgdeck/internal/repo"
 )
 
@@ -16,13 +18,16 @@ const (
 	defaultCampaignID   = "campaign-1"
 	defaultCampaignName = "Frontier Sandbox"
 	boardRadius         = 3
+	watchesPerDay       = 3
 	recentLogLimit      = 200
 )
 
 // ErrNoCampaign is returned when state is requested before a campaign exists.
 var ErrNoCampaign = errors.New("no campaign")
 
-// StateSnapshot is the player-safe state the frontend hydrates from.
+// StateSnapshot is the state the frontend hydrates from. The full snapshot
+// includes hidden hex content so the solo UI can honour the spoiler toggle;
+// LoadPlayerState strips it for player-facing views.
 type StateSnapshot struct {
 	Campaign        repo.Campaign           `json:"campaign"`
 	Hexes           []repo.Hex              `json:"hexes"`
@@ -32,12 +37,9 @@ type StateSnapshot struct {
 	Cartridge       CartridgeInfo           `json:"cartridge"`
 	Build           buildinfo.Info          `json:"build"`
 	CartridgeStatus CartridgeIdentityStatus `json:"cartridgeStatus"`
-}
-
-// HexActionResult is returned by actions that update a single hex.
-type HexActionResult struct {
-	Hex repo.Hex        `json:"hex"`
-	Log repo.SessionLog `json:"log"`
+	OracleTiers     []cartridge.OracleTier  `json:"oracleTiers"`
+	SpoilerMask     bool                    `json:"spoilerMask"`
+	WatchesPerDay   int                     `json:"watchesPerDay"`
 }
 
 // LoadState returns a full snapshot, creating the default campaign on first
@@ -48,8 +50,29 @@ func (s *Service) LoadState() (StateSnapshot, error) {
 
 	ctx := context.Background()
 	r := repo.New(s.db)
+	if _, err := s.ensureCampaign(ctx, r); err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, r, false)
+}
 
-	campaign, err := s.ensureCampaign(ctx, r)
+// LoadPlayerState returns the player-safe subset of the snapshot. Hidden hex
+// content, hidden log details, non-visible clocks, and inactive rumours are
+// removed before the payload leaves Go.
+func (s *Service) LoadPlayerState() (StateSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	ctx := context.Background()
+	r := repo.New(s.db)
+	if _, err := s.ensureCampaign(ctx, r); err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, r, true)
+}
+
+func (s *Service) snapshot(ctx context.Context, r *repo.Repo, playerSafe bool) (StateSnapshot, error) {
+	campaign, err := currentCampaign(ctx, r)
 	if err != nil {
 		return StateSnapshot{}, err
 	}
@@ -70,8 +93,33 @@ func (s *Service) LoadState() (StateSnapshot, error) {
 	if err != nil {
 		return StateSnapshot{}, err
 	}
-	for i := range hexes {
-		hexes[i] = playerSafeHex(hexes[i])
+
+	mask := s.spoilerMask
+	if playerSafe {
+		mask = true
+		for i := range hexes {
+			hexes[i] = playerSafeHex(hexes[i])
+		}
+
+		visible := make([]repo.Clock, 0, len(clocks))
+		for _, c := range clocks {
+			if c.PlayerVisible {
+				visible = append(visible, c)
+			}
+		}
+		clocks = visible
+
+		active := make([]repo.Rumour, 0, len(rumours))
+		for _, rumour := range rumours {
+			if rumour.Status == repo.RumourStatusActive {
+				active = append(active, rumour)
+			}
+		}
+		rumours = active
+
+		// The session log can carry hidden encounter text in summaries or
+		// details, so the player payload omits it entirely for now.
+		log = nil
 	}
 
 	status := s.CheckCartridgeIdentity(campaignIdentity(campaign))
@@ -85,111 +133,269 @@ func (s *Service) LoadState() (StateSnapshot, error) {
 		Cartridge:       s.Info(),
 		Build:           buildinfo.Current(),
 		CartridgeStatus: status,
+		OracleTiers:     s.cartridge.OracleTiers(),
+		SpoilerMask:     mask,
+		WatchesPerDay:   watchesPerDay,
 	}, nil
 }
 
 // StockHex rolls terrain, landmark, and an encounter for a hex and persists the
-// result. It is safe for fogged hexes: the returned payload is masked.
-func (s *Service) StockHex(q, r int) (HexActionResult, error) {
+// result. The hex stays fogged; the solo UI masks its encounter until reveal.
+func (s *Service) StockHex(q, r int) (StateSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	ctx := context.Background()
 	rp := repo.New(s.db)
 
-	var result HexActionResult
 	err := rp.WithTx(ctx, func(tx *repo.Tx) error {
 		campaign, err := currentCampaign(ctx, tx)
 		if err != nil {
 			return err
 		}
-		hex, err := getOrCreateHex(ctx, tx, campaign.ID, q, r)
+		cell, err := getOrCreateHex(ctx, tx, campaign.ID, q, r)
 		if err != nil {
 			return err
 		}
 
-		if hex.Terrain == "" {
-			if hex.Terrain, err = s.cartridge.RollTable(s.rng, "terrain"); err != nil {
-				return fmt.Errorf("roll terrain: %w", err)
-			}
+		if err := s.stockTerrainAndLandmark(&cell); err != nil {
+			return err
 		}
-		if hex.Landmark == "" {
-			if hex.Landmark, err = s.cartridge.RollTable(s.rng, "landmark"); err != nil {
-				return fmt.Errorf("roll landmark: %w", err)
-			}
-		}
-		if hex.EncounterGM, err = s.cartridge.RollTable(s.rng, "encounter"); err != nil {
+		if cell.EncounterGM, err = s.cartridge.RollTable(s.rng, "encounter"); err != nil {
 			return fmt.Errorf("roll encounter: %w", err)
 		}
-		if err := tx.UpsertHex(ctx, hex); err != nil {
+		if err := tx.UpsertHex(ctx, cell); err != nil {
 			return err
 		}
 
-		entry := repo.SessionLog{
-			CampaignID: campaign.ID,
-			Timestamp:  nowUTC(),
-			EntryType:  repo.EntryTypeNote,
-			Summary:    fmt.Sprintf("Stocked hex %s (%s)", hexLabel(q, r), hex.Terrain),
-		}
-		entry.ID, err = tx.AppendLog(ctx, entry)
+		details, err := json.Marshal(hexDetails(cell))
 		if err != nil {
 			return err
 		}
-		result = HexActionResult{Hex: playerSafeHex(hex), Log: entry}
-		return nil
+		entry := repo.SessionLog{
+			CampaignID:  campaign.ID,
+			Timestamp:   nowUTC(),
+			EntryType:   repo.EntryTypeNote,
+			Summary:     fmt.Sprintf("Stocked hex %s (%s)", hexLabel(q, r), cell.Terrain),
+			DetailsJSON: string(details),
+		}
+		_, err = tx.AppendLog(ctx, entry)
+		return err
 	})
-	return result, err
+	if err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
 }
 
-// RevealHex stocks any missing terrain or landmark and marks the hex revealed.
-func (s *Service) RevealHex(q, r int) (HexActionResult, error) {
+// RevealHex stocks any missing terrain or landmark and marks the hex revealed,
+// exposing its stored encounter.
+func (s *Service) RevealHex(q, r int) (StateSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	ctx := context.Background()
 	rp := repo.New(s.db)
 
-	var result HexActionResult
 	err := rp.WithTx(ctx, func(tx *repo.Tx) error {
 		campaign, err := currentCampaign(ctx, tx)
 		if err != nil {
 			return err
 		}
-		hex, err := getOrCreateHex(ctx, tx, campaign.ID, q, r)
+		cell, err := getOrCreateHex(ctx, tx, campaign.ID, q, r)
 		if err != nil {
 			return err
 		}
 
-		if hex.Terrain == "" {
-			if hex.Terrain, err = s.cartridge.RollTable(s.rng, "terrain"); err != nil {
-				return fmt.Errorf("roll terrain: %w", err)
-			}
+		if err := s.stockTerrainAndLandmark(&cell); err != nil {
+			return err
 		}
-		if hex.Landmark == "" {
-			if hex.Landmark, err = s.cartridge.RollTable(s.rng, "landmark"); err != nil {
-				return fmt.Errorf("roll landmark: %w", err)
-			}
-		}
-		hex.State = repo.HexStateRevealed
-		hex.EncounterRevealed = true
-		if err := tx.UpsertHex(ctx, hex); err != nil {
+		cell.State = repo.HexStateRevealed
+		cell.EncounterRevealed = true
+		if err := tx.UpsertHex(ctx, cell); err != nil {
 			return err
 		}
 
+		details, err := json.Marshal(hexDetails(cell))
+		if err != nil {
+			return err
+		}
 		entry := repo.SessionLog{
-			CampaignID: campaign.ID,
-			Timestamp:  nowUTC(),
-			EntryType:  repo.EntryTypeMove,
-			Summary:    fmt.Sprintf("Revealed hex %s", hexLabel(q, r)),
+			CampaignID:  campaign.ID,
+			Timestamp:   nowUTC(),
+			EntryType:   repo.EntryTypeMove,
+			Summary:     fmt.Sprintf("Revealed hex %s", hexLabel(q, r)),
+			DetailsJSON: string(details),
 		}
-		entry.ID, err = tx.AppendLog(ctx, entry)
+		_, err = tx.AppendLog(ctx, entry)
+		return err
+	})
+	if err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
+}
+
+type moveDetails struct {
+	FromQ       int            `json:"fromQ"`
+	FromR       int            `json:"fromR"`
+	ToQ         int            `json:"toQ"`
+	ToR         int            `json:"toR"`
+	Day         int            `json:"day"`
+	Watch       int            `json:"watch"`
+	DayRollover bool           `json:"dayRollover"`
+	Encounter   EncounterCheck `json:"encounter"`
+}
+
+// MoveParty moves the party to an adjacent hex, spends one watch, ticks
+// clocks, checks for a watch encounter, and reveals the destination. All of
+// those writes commit in a single transaction.
+func (s *Service) MoveParty(q, r int) (StateSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	ctx := context.Background()
+	rp := repo.New(s.db)
+
+	err := rp.WithTx(ctx, func(tx *repo.Tx) error {
+		campaign, err := currentCampaign(ctx, tx)
 		if err != nil {
 			return err
 		}
-		result = HexActionResult{Hex: playerSafeHex(hex), Log: entry}
-		return nil
+
+		from := hex.Coord{Q: campaign.PartyQ, R: campaign.PartyR}
+		to := hex.Coord{Q: q, R: r}
+		if to == from {
+			return fmt.Errorf("party is already at %s", hexLabel(q, r))
+		}
+		if hex.Distance(hex.Coord{}, to) > boardRadius {
+			return fmt.Errorf("hex %s is outside the board", hexLabel(q, r))
+		}
+		if hex.Distance(from, to) != 1 {
+			return fmt.Errorf("hex %s is not adjacent to the party", hexLabel(q, r))
+		}
+
+		dest, err := getOrCreateHex(ctx, tx, campaign.ID, q, r)
+		if err != nil {
+			return err
+		}
+		if err := s.stockTerrainAndLandmark(&dest); err != nil {
+			return err
+		}
+
+		check, err := rollWatchEncounter(s.rng, s.cartridge)
+		if err != nil {
+			return err
+		}
+		if check.Triggered && dest.EncounterGM == "" {
+			dest.EncounterGM = check.Encounter
+		}
+		dest.State = repo.HexStateRevealed
+		dest.EncounterRevealed = true
+		if err := tx.UpsertHex(ctx, dest); err != nil {
+			return err
+		}
+
+		dayRollover := advanceWatch(&campaign)
+		if err := tickClocks(ctx, tx, campaign.ID, dayRollover); err != nil {
+			return err
+		}
+		campaign.PartyQ = q
+		campaign.PartyR = r
+
+		summary := fmt.Sprintf("Moved to %s (day %d, watch %d)", hexLabel(q, r), campaign.WorldDay, campaign.WorldWatch)
+		if check.Triggered {
+			summary += fmt.Sprintf("; encounter: %s", check.Encounter)
+		}
+		details, err := json.Marshal(moveDetails{
+			FromQ:       from.Q,
+			FromR:       from.R,
+			ToQ:         q,
+			ToR:         r,
+			Day:         campaign.WorldDay,
+			Watch:       campaign.WorldWatch,
+			DayRollover: dayRollover,
+			Encounter:   check,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.AppendLog(ctx, repo.SessionLog{
+			CampaignID:  campaign.ID,
+			Timestamp:   nowUTC(),
+			EntryType:   repo.EntryTypeMove,
+			Summary:     summary,
+			DetailsJSON: string(details),
+		}); err != nil {
+			return err
+		}
+
+		// Keep the campaign write last so a forced failure rolls back the
+		// hex, clock, and log writes above.
+		return tx.UpdateCampaign(ctx, campaign)
 	})
-	return result, err
+	if err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
+}
+
+// WatchCheck rolls a standalone watch encounter check and records it. It does
+// not spend a watch; movement is the only watch cost.
+func (s *Service) WatchCheck() (StateSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	ctx := context.Background()
+	rp := repo.New(s.db)
+
+	err := rp.WithTx(ctx, func(tx *repo.Tx) error {
+		campaign, err := currentCampaign(ctx, tx)
+		if err != nil {
+			return err
+		}
+		check, err := rollWatchEncounter(s.rng, s.cartridge)
+		if err != nil {
+			return err
+		}
+
+		summary := fmt.Sprintf("Watch check %s -> %d", check.Chance, check.Total)
+		if check.Triggered {
+			summary += fmt.Sprintf("; encounter: %s", check.Encounter)
+		}
+		details, err := json.Marshal(check)
+		if err != nil {
+			return err
+		}
+		_, err = tx.AppendLog(ctx, repo.SessionLog{
+			CampaignID:  campaign.ID,
+			Timestamp:   nowUTC(),
+			EntryType:   repo.EntryTypeNote,
+			Summary:     summary,
+			DetailsJSON: string(details),
+		})
+		return err
+	})
+	if err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
+}
+
+// ToggleSpoilerMask flips the backend-owned spoiler preference and returns the
+// refreshed full snapshot.
+func (s *Service) ToggleSpoilerMask() (StateSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.spoilerMask = !s.spoilerMask
+
+	ctx := context.Background()
+	rp := repo.New(s.db)
+	if _, err := s.ensureCampaign(ctx, rp); err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
 }
 
 // LogEvent appends a session-log entry for a frontend action.
@@ -340,19 +546,19 @@ func (s *Service) seedCampaign(ctx context.Context, tx *repo.Tx) (repo.Campaign,
 		rMin := max(-boardRadius, -q-boardRadius)
 		rMax := min(boardRadius, -q+boardRadius)
 		for r := rMin; r <= rMax; r++ {
-			hex := repo.Hex{
+			cell := repo.Hex{
 				CampaignID: campaign.ID,
 				Q:          q,
 				R:          r,
 				State:      repo.HexStateFogged,
 			}
 			if q == campaign.PartyQ && r == campaign.PartyR {
-				hex.State = repo.HexStateRevealed
-				hex.Terrain = "Open Plains"
-				hex.Landmark = "Weathered Waystone"
-				hex.EncounterRevealed = true
+				cell.State = repo.HexStateRevealed
+				cell.Terrain = "Open Plains"
+				cell.Landmark = "Weathered Waystone"
+				cell.EncounterRevealed = true
 			}
-			if err := tx.UpsertHex(ctx, hex); err != nil {
+			if err := tx.UpsertHex(ctx, cell); err != nil {
 				return repo.Campaign{}, err
 			}
 		}
@@ -457,6 +663,74 @@ func getOrCreateHex(ctx context.Context, tx *repo.Tx, campaignID string, q, r in
 		}, nil
 	}
 	return repo.Hex{}, err
+}
+
+func (s *Service) stockTerrainAndLandmark(h *repo.Hex) error {
+	var err error
+	if h.Terrain == "" {
+		if h.Terrain, err = s.cartridge.RollTable(s.rng, "terrain"); err != nil {
+			return fmt.Errorf("roll terrain: %w", err)
+		}
+	}
+	if h.Landmark == "" {
+		if h.Landmark, err = s.cartridge.RollTable(s.rng, "landmark"); err != nil {
+			return fmt.Errorf("roll landmark: %w", err)
+		}
+	}
+	return nil
+}
+
+// advanceWatch spends one watch and rolls over to the next day when the last
+// watch is spent.
+func advanceWatch(c *repo.Campaign) bool {
+	c.WorldWatch++
+	if c.WorldWatch <= watchesPerDay {
+		return false
+	}
+	c.WorldWatch = 1
+	c.WorldDay++
+	return true
+}
+
+// tickClocks advances supply clocks on every watch and faction clocks on each
+// day rollover. Clocks clamp at their maximum.
+func tickClocks(ctx context.Context, tx *repo.Tx, campaignID string, dayRollover bool) error {
+	clocks, err := tx.ListClocks(ctx, campaignID)
+	if err != nil {
+		return err
+	}
+	for _, c := range clocks {
+		advance := c.Category == repo.ClockCategorySupply ||
+			(dayRollover && c.Category == repo.ClockCategoryFaction)
+		if !advance {
+			continue
+		}
+		if c.Current < c.Max {
+			c.Current++
+		}
+		if err := tx.UpsertClock(ctx, c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type hexActionDetails struct {
+	Q         int    `json:"q"`
+	R         int    `json:"r"`
+	Terrain   string `json:"terrain"`
+	Landmark  string `json:"landmark"`
+	Encounter string `json:"encounter,omitempty"`
+}
+
+func hexDetails(h repo.Hex) hexActionDetails {
+	return hexActionDetails{
+		Q:         h.Q,
+		R:         h.R,
+		Terrain:   h.Terrain,
+		Landmark:  h.Landmark,
+		Encounter: h.EncounterGM,
+	}
 }
 
 func playerSafeHex(h repo.Hex) repo.Hex {

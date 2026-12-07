@@ -62,6 +62,13 @@ If the cartridge content changes after a campaign exists, the app shows a warnin
 
 Start from `internal/cartridge/starter.toml` when building a custom cartridge. See `cartridges/README.md` for details.
 
+## Playing the solo loop
+
+- Select an adjacent hex on the board, then press `MOVE PARTY HERE`. Each move spends one watch, stocks and reveals the destination, and runs the cartridge's watch encounter chance.
+- A day is three watches. Supply clocks advance every watch; faction clocks advance when the day rolls over. Both clamp at their maximum.
+- `ROLL ENCOUNTER` stocks the selected hex without revealing it. `REVEAL HEX` exposes its stored encounter.
+- `SPOILERS: MASKED` hides stocked encounters until the hex is revealed. Toggle it off to inspect solo/GM content. The mask is a session preference and returns to masked on restart.
+
 ## Building
 
 ```bash

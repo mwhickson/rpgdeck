@@ -5,10 +5,11 @@
 ## Status snapshot (2026-12-06)
 
 - **Build and workflow:** `make check`, CI, Go-side frontend contract tests, fuzz seeds, build metadata, and local-only version display are in place.
-- **Engine primitives:** dice expressions, oracle checks, axial hex math, cartridge parsing, weighted tables, and recursive table expansion exist.
+- **Engine primitives:** dice expressions (including `NdS<=T`), cartridge-driven oracle checks and encounter chances, axial hex math, cartridge parsing, weighted tables, and recursive table expansion exist.
 - **Persistence:** versioned migrations, an `internal/repo` CRUD layer, cartridge identity hashing, and a durable campaign lifecycle exist. `main` opens a real SQLite file, and the frontend hydrates from a Go snapshot.
+- **Exploration:** adjacent movement, a three-watch day, watch/day rollover, supply/faction clock ticks, cartridge watch encounters, server-side stocking/reveal, and backend spoiler masking are implemented transactionally. The ten-move integration test and forced-rollback test pass.
 - **UI:** the three-pane shell, responsive tabs, SVG board, and session log render from backend state. Cartridge mismatches show an explicit continue/new-campaign choice.
-- **Next milestone:** the playable exploration loop (movement, watches, clocks, encounters).
+- **Next milestone:** Markdown session export and release packaging (`ISSUE-0007`, `ISSUE-0008`).
 
 ## Non-negotiable constraints
 
@@ -73,7 +74,7 @@
 
 **Issues:** [ISSUE-0003](../issues/0003-durable-campaign-and-state.md), [ISSUE-0004](../issues/0004-cartridge-content-integrity.md)
 
-### Slice 3 — Exploration loop (next)
+### Slice 3 — Exploration loop (done)
 
 **Goal:** deliver the first playable solo loop.
 
@@ -86,12 +87,12 @@
 - Separate full and player-visible state payloads.
 
 **Acceptance:**
-- Ten consecutive moves produce the expected day/watch and clock changes.
-- A forced failure leaves campaign, hexes, clocks, and log unchanged.
-- Hidden encounter text never appears in a player-facing snapshot.
-- A five-move GUI session works end to end.
+- Ten consecutive moves produce the expected day/watch and clock changes. (verified)
+- A forced failure leaves campaign, hexes, clocks, and log unchanged. (verified)
+- Hidden encounter text never appears in a player-facing snapshot. (verified via `LoadPlayerState`)
+- A five-move GUI session works end to end. (verified)
 
-**Issues:** [ISSUE-0005](../issues/0005-cartridge-rules-wiring.md), [ISSUE-0006](../issues/0006-exploration-loop.md)
+**Issues:** [ISSUE-0005](../issues/0005-cartridge-rules-wiring.md) (done), [ISSUE-0006](../issues/0006-exploration-loop.md) (done)
 
 ### Slice 4 — Export, packaging, and v0.1
 
@@ -121,16 +122,16 @@ The current `CREATE TABLE IF NOT EXISTS` bootstrap is acceptable for a prototype
 
 Campaigns currently reference only `active_cartridge`. If a cartridge is edited or replaced, saved hex content can be silently reinterpreted under different tables. Store the cartridge ID, version, and SHA-256 of the raw TOML bytes with the campaign. On mismatch, warn and let the user continue or start a new campaign; never silently rewrite existing content.
 
-### Rules-as-data gaps
+### Rules-as-data
 
-`oracle.tiers`, `watch_encounter_chance`, and `sparks.twists` exist in the starter cartridge but are not fully used:
+`oracle.tiers`, `watch_encounter_chance`, and `sparks.twists` now drive the engine and UI:
 
-- The UI hardcodes likelihood tiers.
-- `AskOracle` hardcodes twist strings.
-- The encounter chance string is never parsed.
-- The dice parser does not accept `NdS<=T` expressions.
+- The dice parser accepts bounded `NdS<=T` expressions with load-time validation.
+- `AskOracle` resolves targets from cartridge tiers and draws twists from `sparks.twists`.
+- `CheckWatchEncounter` parses and rolls `watch_encounter_chance`.
+- `LoadState().oracleTiers` supplies likelihood names, labels, and targets to the UI.
 
-Resolve this before the exploration loop, or remove the unused cartridge keys. Two sources of truth will create drift.
+Keep cartridge rules authoritative. Do not reintroduce hardcoded likelihood tables or twist strings in Go or browser code.
 
 ### Player and GM state separation
 
@@ -142,7 +143,7 @@ Store exact dice, targets, and outcomes in `session_log.details_json`; summaries
 
 ### Transactions and concurrency
 
-Every mutation that touches more than one table must run in one transaction. The service currently guards the RNG but not database writes. Use a service-level mutation lock or repo-level serialization; do not assume the single SQLite connection provides logical atomicity.
+Every mutation that touches more than one table must run in one transaction. `MoveParty` now wraps the campaign, hex, clock, and log writes in one `repo.WithTx` call with the campaign write last, and a forced-error test verifies rollback. The service lock still guards the RNG; do not assume the single SQLite connection provides logical atomicity.
 
 ### Test strategy
 
@@ -189,8 +190,8 @@ See `docs/RELEASING.md` for the exact workflow.
 2. [ISSUE-0002](../issues/0002-repository-layer.md): repository layer and tests.
 3. [ISSUE-0004](../issues/0004-cartridge-content-integrity.md): content hashing and identity comparison.
 4. [ISSUE-0003](../issues/0003-durable-campaign-and-state.md): durable campaign and state hydration.
-5. [ISSUE-0005](../issues/0005-cartridge-rules-wiring.md): wire oracle, encounter chance, and roll-under parsing.
-6. [ISSUE-0006](../issues/0006-exploration-loop.md): exploration loop and state separation.
+5. [ISSUE-0005](../issues/0005-cartridge-rules-wiring.md): wire oracle, encounter chance, and roll-under parsing. (done)
+6. [ISSUE-0006](../issues/0006-exploration-loop.md): exploration loop and state separation. (done)
 7. [ISSUE-0007](../issues/0007-markdown-session-export.md): Markdown export.
 8. [ISSUE-0008](../issues/0008-release-workflow.md): release workflow and packaging.
 9. [ISSUE-0009](../issues/0009-browser-smoke-tests.md): optional browser smoke tests.

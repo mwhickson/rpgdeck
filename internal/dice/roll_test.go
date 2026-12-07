@@ -58,7 +58,7 @@ func TestRollUnderMargin(t *testing.T) {
 
 func TestAskOracle(t *testing.T) {
 	rng := rand.New(rand.NewSource(99))
-	ans, err := AskOracle(rng, "likely", 13)
+	ans, err := AskOracle(rng, "likely", 13, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -67,5 +67,100 @@ func TestAskOracle(t *testing.T) {
 	}
 	if len(ans.Rolls) != 3 {
 		t.Fatalf("len(Rolls) = %d, want 3", len(ans.Rolls))
+	}
+	if ans.Twist != "" {
+		t.Fatalf("twist = %q, want empty when no cartridge twists are supplied", ans.Twist)
+	}
+}
+
+func TestParseRollUnder(t *testing.T) {
+	tests := []struct {
+		expr    string
+		target  int
+		count   int
+		sides   int
+		wantErr bool
+	}{
+		{expr: "1d6<=2", target: 2, count: 1, sides: 6},
+		{expr: "3d6 <= 12", target: 12, count: 3, sides: 6},
+		{expr: "2d20<=30", target: 30, count: 2, sides: 20},
+		{expr: "1d6<=0", target: 0, count: 1, sides: 6},
+		{expr: "1d6<=6", target: 6, count: 1, sides: 6},
+		{expr: "1d6<=7", wantErr: true},
+		{expr: "0d6<=2", wantErr: true},
+		{expr: "1d1<=1", wantErr: true},
+		{expr: "101d6<=2", wantErr: true},
+		{expr: "1d1001<=2", wantErr: true},
+		{expr: "1d6<2", wantErr: true},
+		{expr: "1d6<=-1", wantErr: true},
+		{expr: "1d6+1<=2", wantErr: true},
+		{expr: "not-dice", wantErr: true},
+	}
+
+	rng := rand.New(rand.NewSource(7))
+	for _, tt := range tests {
+		t.Run(tt.expr, func(t *testing.T) {
+			res, err := ParseRollUnder(rng, tt.expr)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("ParseRollUnder(%q) succeeded, want error", tt.expr)
+				}
+				if validateErr := ValidateRollUnder(tt.expr); validateErr == nil {
+					t.Fatalf("ValidateRollUnder(%q) succeeded, want error", tt.expr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParseRollUnder(%q): %v", tt.expr, err)
+			}
+			if len(res.Rolls) != tt.count {
+				t.Errorf("len(Rolls) = %d, want %d", len(res.Rolls), tt.count)
+			}
+			for _, roll := range res.Rolls {
+				if roll < 1 || roll > tt.sides {
+					t.Errorf("roll %d outside 1..%d", roll, tt.sides)
+				}
+			}
+			if res.Target != tt.target {
+				t.Errorf("Target = %d, want %d", res.Target, tt.target)
+			}
+			if res.Success != (res.Total <= tt.target) {
+				t.Errorf("Success = %v, want total %d <= %d", res.Success, res.Total, tt.target)
+			}
+			if res.Margin != tt.target-res.Total {
+				t.Errorf("Margin = %d, want %d", res.Margin, tt.target-res.Total)
+			}
+			if err := ValidateRollUnder(tt.expr); err != nil {
+				t.Errorf("ValidateRollUnder(%q): %v", tt.expr, err)
+			}
+		})
+	}
+}
+
+func TestAskOracleUsesCartridgeTwistsWhenTriggered(t *testing.T) {
+	twists := []string{"Yes, and momentum shifts.", "No, but you uncover a lead."}
+
+	var triggered bool
+	for seed := int64(0); seed < 200; seed++ {
+		ans, err := AskOracle(rand.New(rand.NewSource(seed)), "even", 10, twists)
+		if err != nil {
+			t.Fatalf("AskOracle seed %d: %v", seed, err)
+		}
+		if ans.Twist == "" {
+			continue
+		}
+		triggered = true
+		found := false
+		for _, twist := range twists {
+			if ans.Twist == twist {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("twist %q did not come from the cartridge list", ans.Twist)
+		}
+	}
+	if !triggered {
+		t.Fatal("no seeded oracle roll triggered a twist")
 	}
 }

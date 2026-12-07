@@ -57,12 +57,12 @@ Decisions, verification output, links to commits, or follow-ups.
 
 | Issue | Status | Priority | Title |
 | --- | --- | --- | --- |
-| [0001](0001-versioned-schema-migrations.md) | open | P0 | Versioned schema migrations and schema alignment |
-| [0002](0002-repository-layer.md) | open | P0 | Repository layer for campaign state |
-| [0003](0003-durable-campaign-and-state.md) | open | P0 | Durable campaign lifecycle and state hydration |
-| [0004](0004-cartridge-content-integrity.md) | open | P1 | Cartridge content hashing and mismatch warnings |
-| [0005](0005-cartridge-rules-wiring.md) | open | P1 | Wire cartridge rules into oracle and encounter checks |
-| [0006](0006-exploration-loop.md) | open | P1 | Solo exploration loop and fog-of-war state transitions |
+| [0001](0001-versioned-schema-migrations.md) | done | P0 | Versioned schema migrations and schema alignment |
+| [0002](0002-repository-layer.md) | done | P0 | Repository layer for campaign state |
+| [0003](0003-durable-campaign-and-state.md) | done | P0 | Durable campaign lifecycle and state hydration |
+| [0004](0004-cartridge-content-integrity.md) | done | P1 | Cartridge content hashing and mismatch warnings |
+| [0005](0005-cartridge-rules-wiring.md) | done | P1 | Wire cartridge rules into oracle and encounter checks |
+| [0006](0006-exploration-loop.md) | done | P1 | Solo exploration loop and fog-of-war state transitions |
 | [0007](0007-markdown-session-export.md) | open | P2 | Markdown session export |
 | [0008](0008-release-workflow.md) | open | P2 | Release workflow and packaging metadata |
 | [0009](0009-browser-smoke-tests.md) | open | P3 | Optional headless browser smoke tests |
