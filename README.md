@@ -95,7 +95,7 @@ go test ./internal/dice -run='^$' -fuzz=FuzzParseAndRoll -fuzztime=30s
 go test ./internal/cartridge -run='^$' -fuzz=FuzzParseBytes -fuzztime=30s
 ```
 
-GitHub Actions runs `make check` and `make build` on every push to `main` and every pull request.
+GitHub Actions runs `make check` and `make build` on every push to `main` and every pull request. Pushing a `v*` tag (or manually running the Release workflow) runs `make check` and `make release`, uploads versioned binaries plus a SHA-256 checksum file, and publishes a GitHub release for tag builds.
 
 ## Versioning
 
@@ -113,8 +113,10 @@ See `docs/RELEASING.md` for the full release flow.
 ## Releasing
 
 ```bash
-make release   # cross-compiled Linux and Windows binaries in dist/
+make release   # versioned Linux and Windows binaries, checksums, and release notes in dist/
 ```
+
+Artifacts are named `rpgdeck-<version>-<os>-<arch>` and accompanied by a `*-checksums.txt` file and a `*-release-notes.md` file containing `rpgdeck -version` output. Verify with `cd dist && sha256sum -c rpgdeck-<version>-checksums.txt`. See `docs/RELEASING.md` for the CI flow and runtime requirements.
 
 ## Disclaimer
 

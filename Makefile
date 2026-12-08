@@ -9,6 +9,14 @@ BUILD_DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 VERSION_PKG := github.com/mwhickson/rpgdeck/internal/buildinfo
 LDFLAGS := -X '$(VERSION_PKG).Version=$(VERSION)' -X '$(VERSION_PKG).Commit=$(COMMIT)' -X '$(VERSION_PKG).BuildDate=$(BUILD_DATE)'
 
+# Release artifacts are version-stamped; sanitize slashes/spaces so tags with
+# path separators remain valid file names.
+SAFE_VERSION ?= $(shell printf '%s' '$(VERSION)' | tr '/ ' '--')
+LINUX_ARTIFACT := dist/$(APP)-$(SAFE_VERSION)-linux-amd64
+WINDOWS_ARTIFACT := dist/$(APP)-$(SAFE_VERSION)-windows-amd64.exe
+CHECKSUM_ARTIFACT := dist/$(APP)-$(SAFE_VERSION)-checksums.txt
+NOTES_ARTIFACT := dist/$(APP)-$(SAFE_VERSION)-release-notes.md
+
 .PHONY: help version run run-dev build release test vet fmt fmt-check tidy tidy-check check cover clean
 
 help: ## Show available targets
@@ -27,10 +35,16 @@ build: ## Build a local binary into dist/
 	mkdir -p dist
 	go build -tags '$(WAILS_TAGS)' -ldflags "$(LDFLAGS)" -o dist/$(APP) $(CMD)
 
-release: ## Cross-compile Linux and Windows release binaries
+release: ## Build versioned Linux/Windows binaries with checksums and release notes
 	mkdir -p dist
-	GOOS=linux GOARCH=amd64 go build -tags '$(WAILS_TAGS)' -ldflags "$(LDFLAGS)" -o dist/$(APP)-linux-amd64 $(CMD)
-	GOOS=windows GOARCH=amd64 go build -tags production -ldflags "-H=windowsgui $(LDFLAGS)" -o dist/$(APP)-windows-amd64.exe $(CMD)
+	GOOS=linux GOARCH=amd64 go build -tags '$(WAILS_TAGS)' -ldflags "$(LDFLAGS)" -o $(LINUX_ARTIFACT) $(CMD)
+	GOOS=windows GOARCH=amd64 go build -tags production -ldflags "-H=windowsgui $(LDFLAGS)" -o $(WINDOWS_ARTIFACT) $(CMD)
+	cd dist && sha256sum $(notdir $(LINUX_ARTIFACT)) $(notdir $(WINDOWS_ARTIFACT)) > $(notdir $(CHECKSUM_ARTIFACT))
+	@printf '# rpgdeck %s\n\n```\n' '$(VERSION)' > $(NOTES_ARTIFACT)
+	@$(LINUX_ARTIFACT) -version >> $(NOTES_ARTIFACT)
+	@printf '```\n\nCommit: `%s`  \nBuilt: `%s`\n' '$(COMMIT)' '$(BUILD_DATE)' >> $(NOTES_ARTIFACT)
+	@printf 'Artifacts:\n'
+	@ls -1 $(LINUX_ARTIFACT) $(WINDOWS_ARTIFACT) $(CHECKSUM_ARTIFACT) $(NOTES_ARTIFACT)
 
 test: ## Run race-enabled tests with a fresh cache and shuffled order
 	go test -race -count=1 -shuffle=on ./...

@@ -2,6 +2,16 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-08 — Release Workflow and Packaging
+* **Versioned artifacts:** `make release` now writes `rpgdeck-<version>-linux-amd64`, `rpgdeck-<version>-windows-amd64.exe`, `rpgdeck-<version>-checksums.txt`, and `rpgdeck-<version>-release-notes.md` under `dist/`. Slashes/spaces in the version are sanitized for file names only.
+* **Checksums:** Both binaries are hashed with SHA-256; `sha256sum -c` verifies the pair locally.
+* **Release notes:** Generated from the built Linux binary's `-version` output, then stamped with commit and build time.
+* **CI:** `.github/workflows/release.yml` runs on `v*` tags and manual dispatch. It runs `make check` and `make release`, uploads the artifacts, and publishes a GitHub release with binaries plus checksums for tag builds.
+* **Runtime docs:** `docs/RELEASING.md` now spells out Linux GTK3/WebKitGTK 4.1 packages, Windows WebView2 Evergreen expectations, supported `linux/amd64` and `windows/amd64` targets, and the mingw cross-compiler requirement.
+* **No remote calls:** No auto-update, telemetry, or version endpoint was added.
+* **Verification:** `make release` produced all artifacts, `sha256sum -c` passed, release notes matched `-version`, `make check` passes, and `go build ./...` succeeds. `ISSUE-0008` is done.
+* **Remaining:** The Slice 4 human gate, a 30-minute solo session exported and read back, is still pending.
+
 ## 2026-12-07 — Markdown Session Export
 * **Export:** `ExportMarkdown()` renders the full solo/GM session log as deterministic Markdown. Header covers campaign name/ID, cartridge identity plus hash, and the current day/watch.
 * **Player-safe path:** `ExportPlayerMarkdown()` keeps summaries but strips hidden encounter text and omits structured `details_json`, so no GM-only content crosses into a shareable export.

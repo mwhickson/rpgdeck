@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Wails Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Quality gate
+        run: make check
+
+      - name: Build release artifacts
+        run: make release
+
+      - name: Show release artifacts
+        run: |
+          ls -l dist/
+          cat dist/*-release-notes.md
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpgdeck-release
+          path: |
+            dist/rpgdeck-*-linux-amd64
+            dist/rpgdeck-*-windows-amd64.exe
+            dist/rpgdeck-*-checksums.txt
+            dist/rpgdeck-*-release-notes.md
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="$(ls dist/*-release-notes.md)"
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes-file "${notes}" \
+            dist/*-linux-amd64 \
+            dist/*-windows-amd64.exe \
+            dist/*-checksums.txt
