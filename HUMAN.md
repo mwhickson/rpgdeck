@@ -2,6 +2,12 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-08 — v0.1 Release Candidate and Playtest Checklist
+* **Release candidate:** Tagged `v0.1.0-rc.1` so the pending 30-minute playtest gates the final `v0.1.0`. The release workflow marks hyphenated tags as GitHub prereleases.
+* **CI hardening:** The release workflow now checks out full history so `git describe` sees the tag, installs the mingw cross-compiler for the Windows build, and keeps the Linux WebKitGTK dependencies.
+* **Checklist:** Added `docs/PLAYTEST_v0.1.md` covering launch identity, board/fog, movement rollover, clocks, encounters, spoilering, dice/oracle, export verification, restart persistence, optional cartridge mismatch, and the 30-minute read-back gate.
+* **Verification:** `make check` and `go build ./...` pass. The local `make release` dry run produced checksummed artifacts and release notes before tagging.
+
 ## 2026-12-08 — Release Workflow and Packaging
 * **Versioned artifacts:** `make release` now writes `rpgdeck-<version>-linux-amd64`, `rpgdeck-<version>-windows-amd64.exe`, `rpgdeck-<version>-checksums.txt`, and `rpgdeck-<version>-release-notes.md` under `dist/`. Slashes/spaces in the version are sanitized for file names only.
 * **Checksums:** Both binaries are hashed with SHA-256; `sha256sum -c` verifies the pair locally.

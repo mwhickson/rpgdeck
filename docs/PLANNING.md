@@ -109,7 +109,7 @@
 - Export ordering and formatting are deterministic. (verified)
 - Linux and Windows artifacts carry the same build metadata. (verified)
 - `rpgdeck -version` matches the published build. (verified in release notes)
-- A 30-minute solo session can be exported and read back. (pending human playtest)
+- A 30-minute solo session can be exported and read back. (pending human playtest; use [`docs/PLAYTEST_v0.1.md`](../docs/PLAYTEST_v0.1.md))
 
 **Issues:** [ISSUE-0007](../issues/0007-markdown-session-export.md) (done), [ISSUE-0008](../issues/0008-release-workflow.md) (done)
 ## Cross-cutting concerns

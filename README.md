@@ -118,6 +118,8 @@ make release   # versioned Linux and Windows binaries, checksums, and release no
 
 Artifacts are named `rpgdeck-<version>-<os>-<arch>` and accompanied by a `*-checksums.txt` file and a `*-release-notes.md` file containing `rpgdeck -version` output. Verify with `cd dist && sha256sum -c rpgdeck-<version>-checksums.txt`. See `docs/RELEASING.md` for the CI flow and runtime requirements.
 
+Before tagging a final release, run the [`docs/PLAYTEST_v0.1.md`](docs/PLAYTEST_v0.1.md) checklist against the candidate artifact.
+
 ## Disclaimer
 
 This application was produced using AI (Gemini, OpenCode).

@@ -46,7 +46,7 @@ The resulting binaries are traceable by commit and build time even without a sem
 - a push of a `v*` tag, or
 - a manual `workflow_dispatch` run.
 
-Both paths upload the versioned binaries, checksum file, and release notes as workflow artifacts. Tag builds additionally publish a GitHub release and attach the binaries and checksum file. Manual runs stop at the workflow artifacts and do not create a release.
+Both paths upload the versioned binaries, checksum file, and release notes as workflow artifacts. Tag builds additionally publish a GitHub release and attach the binaries and checksum file. Manual runs stop at the workflow artifacts and do not create a release. Tags containing a hyphen (for example `v0.1.0-rc.1`) are published as GitHub prereleases.
 
 The workflow never contacts an update service. It only writes local build metadata and uploads the files it just produced.
 
