@@ -27,7 +27,7 @@ Before ending a turn, run at least `make check`. If a change affects build metad
 | Wails bindings | JSON/shape tests and service behavior tests |
 | Frontend contracts | Go tests over embedded HTML, JS, and service methods |
 | Export | golden-file Markdown tests |
-| Browser smoke (optional) | headless Chromium only, no Node harness |
+| Browser smoke (optional) | headless Chromium-based browser only, no Node harness |
 
 ## Frontend contract tests
 

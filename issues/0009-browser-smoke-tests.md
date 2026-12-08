@@ -42,6 +42,7 @@ Keep selectors stable and assertions semantic. Avoid pixel-perfect screenshots u
 - Plain `go test ./cmd/rpgdeck` skips the test when the env gate is absent.
 - `make check` passes all 8 packages with `-race -shuffle=on`; `go build ./...` succeeds.
 - `ci.yml` parses and includes the new browser smoke step.
+- CI run `48059879071` (commit `1c8c763`) passed the quality gate, the browser smoke step, and the build.
 
 ## Resolution
 
