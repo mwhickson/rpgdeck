@@ -29,7 +29,15 @@ jobs:
 
       # ubuntu-24.04 runners ship Chromium, so no extra install step is needed.
       - name: Browser smoke test
-        run: make test-browser
+        run: |
+          browser="$(command -v chromium \
+            || command -v chromium-browser \
+            || command -v google-chrome \
+            || command -v google-chrome-stable \
+            || command -v microsoft-edge \
+            || command -v microsoft-edge-stable)"
+          echo "using $browser"
+          make test-browser
 
       - name: Build
         run: make build

@@ -53,7 +53,7 @@ When the Wails surface changes, update the contract test in the same turn. New b
 - The smoke driver waits for hydration, then asserts the topbar labels, clock/rumour/oracle lists, the radius-3 SVG board and party marker, and one real click: `ROLL` appends a formatted log entry through the stubbed backend.
 - It writes `PASS`/`FAIL` lines into the DOM; the Go test parses them and fails on any `FAIL`.
 - With no browser present, the test skips cleanly. Normal `make check` skips it as well; the target sets `RPGDECK_BROWSER_SMOKE=1`.
-- CI runs `make test-browser` on the `ubuntu-24.04` image, which already ships Chromium and Edge. No browser download or Node harness is involved.
+- CI runs `make test-browser` on the `ubuntu-24.04` image, which already ships Chromium and Edge. The CI step also asserts that a browser binary exists, so a silent skip fails the job. No browser download or Node harness is involved.
 
 Keep selectors stable and assertions semantic. Avoid screenshot goldens unless they prove a real regression.
 

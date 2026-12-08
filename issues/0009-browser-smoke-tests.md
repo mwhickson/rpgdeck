@@ -32,7 +32,7 @@ Keep selectors stable and assertions semantic. Avoid pixel-perfect screenshots u
 - Added `cmd/rpgdeck/browser_smoke_test.go`. It serves the embedded frontend through `httptest`, injects a stubbed `window.go.app.Service` and a smoke driver around the real `app.js` module, and launches a Chromium-based browser with `--headless=new --dump-dom --virtual-time-budget=20000`.
 - The smoke driver asserts topbar hydration (campaign, cartridge, build, clock), clock/rumour/oracle lists, the 37-hex radius-3 SVG board and party marker, stored-log ordering, and one real interaction: clicking `ROLL` appends a formatted log entry through the stubbed backend. It also fails on page errors or unhandled rejections.
 - Browser detection tries `RPGDECK_BROWSER`, then `chromium`, `chromium-browser`, `google-chrome`, `google-chrome-stable`, and Edge binaries. A missing browser skips with a message.
-- Added `make test-browser`, gated by `RPGDECK_BROWSER_SMOKE=1`, so normal `make check` stays browser-independent. CI runs `make test-browser` after `make check`; the `ubuntu-24.04` runner image already ships Chromium and Edge, so no install step or Node harness is needed.
+- Added `make test-browser`, gated by `RPGDECK_BROWSER_SMOKE=1`, so normal `make check` stays browser-independent. CI runs `make test-browser` after `make check`; the `ubuntu-24.04` runner image already ships Chromium and Edge, so no install step or Node harness is needed. The CI step first asserts that a browser binary exists, so a silent skip cannot pass the job.
 - Updated `docs/TESTING.md` and `README.md` with the target, detection order, environment override, and the no-Node boundary.
 
 ## Verification
