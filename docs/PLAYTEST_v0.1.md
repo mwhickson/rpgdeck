@@ -4,6 +4,8 @@ Timebox: 30 minutes of actual play, plus setup. The goal is to prove the solo lo
 
 Record the build identity before you start; it appears in the topbar and from `rpgdeck -version`.
 
+Release candidate: <https://github.com/mwhickson/rpgdeck/releases/tag/v0.1.0-rc.1>
+
 ## Setup
 
 Pick one path.
