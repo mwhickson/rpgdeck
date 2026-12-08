@@ -7,6 +7,8 @@
 * **CI hardening:** The release workflow now checks out full history so `git describe` sees the tag, installs the mingw cross-compiler for the Windows build, and keeps the Linux WebKitGTK dependencies.
 * **Checklist:** Added `docs/PLAYTEST_v0.1.md` covering launch identity, board/fog, movement rollover, clocks, encounters, spoilering, dice/oracle, export verification, restart persistence, optional cartridge mismatch, and the 30-minute read-back gate.
 * **Verification:** `make check` and `go build ./...` pass. The local `make release` dry run produced checksummed artifacts and release notes before tagging.
+* **Published:** Pushed tag `v0.1.0-rc.1`; the Release workflow passed and published the prerelease with Linux/Windows binaries and checksums at <https://github.com/mwhickson/rpgdeck/releases/tag/v0.1.0-rc.1>. The release notes show `rpgdeck v0.1.0-rc.1 (commit 03b3db5)`.
+* **Human gate:** Run `docs/PLAYTEST_v0.1.md` against the downloaded RC artifact. Passing it clears the way for the final `v0.1.0` tag.
 
 ## 2026-12-08 — Release Workflow and Packaging
 * **Versioned artifacts:** `make release` now writes `rpgdeck-<version>-linux-amd64`, `rpgdeck-<version>-windows-amd64.exe`, `rpgdeck-<version>-checksums.txt`, and `rpgdeck-<version>-release-notes.md` under `dist/`. Slashes/spaces in the version are sanitized for file names only.
