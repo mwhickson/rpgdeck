@@ -151,7 +151,7 @@ Every mutation that touches more than one table must run in one transaction. `Mo
 - Go integration tests for repository CRUD and multi-table ticks.
 - Go frontend contract tests for DOM ids, assets, module imports, bindings, and forbidden patterns.
 - Fuzz seeds for external input boundaries.
-- Optional headless browser smoke test in CI once runtime behavior warrants it.
+- Optional headless browser smoke test in CI once runtime behavior warrants it. (done: `make test-browser`)
 - No Node in the build or test path.
 
 See `docs/TESTING.md` for the concrete commands and invariants.
@@ -194,4 +194,4 @@ See `docs/RELEASING.md` for the exact workflow.
 6. [ISSUE-0006](../issues/0006-exploration-loop.md): exploration loop and state separation. (done)
 7. [ISSUE-0007](../issues/0007-markdown-session-export.md): Markdown export. (done)
 8. [ISSUE-0008](../issues/0008-release-workflow.md): release workflow and packaging. (done)
-9. [ISSUE-0009](../issues/0009-browser-smoke-tests.md): optional browser smoke tests.
+9. [ISSUE-0009](../issues/0009-browser-smoke-tests.md): optional browser smoke tests. (done)

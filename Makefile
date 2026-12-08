@@ -17,7 +17,7 @@ WINDOWS_ARTIFACT := dist/$(APP)-$(SAFE_VERSION)-windows-amd64.exe
 CHECKSUM_ARTIFACT := dist/$(APP)-$(SAFE_VERSION)-checksums.txt
 NOTES_ARTIFACT := dist/$(APP)-$(SAFE_VERSION)-release-notes.md
 
-.PHONY: help version run run-dev build release test vet fmt fmt-check tidy tidy-check check cover clean
+.PHONY: help version run run-dev build release test test-browser vet fmt fmt-check tidy tidy-check check cover clean
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "; print "Targets:"} /^[a-zA-Z_-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -48,6 +48,9 @@ release: ## Build versioned Linux/Windows binaries with checksums and release no
 
 test: ## Run race-enabled tests with a fresh cache and shuffled order
 	go test -race -count=1 -shuffle=on ./...
+
+test-browser: ## Run the optional Chromium-based frontend smoke test
+	RPGDECK_BROWSER_SMOKE=1 go test -count=1 -run TestBrowserSmokeFrontend -v ./cmd/rpgdeck
 
 vet: ## Run go vet
 	go vet ./...

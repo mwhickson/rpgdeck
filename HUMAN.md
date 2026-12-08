@@ -2,6 +2,14 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-08 — Optional Browser Smoke Test
+* **Target:** `make test-browser` runs a new Go test (`cmd/rpgdeck/browser_smoke_test.go`) that serves the real embedded frontend with a stubbed `window.go.app.Service` and drives a headless Chromium-based browser.
+* **Coverage:** The smoke driver verifies topbar hydration, clock/rumour/oracle lists, the 37-hex SVG board and party marker, stored-log ordering, and a real `ROLL` click that appends a formatted log entry. Page errors and unhandled rejections fail the run.
+* **Portability:** Detection tries `RPGDECK_BROWSER`, then `chromium`, `chromium-browser`, Chrome, and Edge. Missing browsers skip cleanly. Plain `make check` skips the test; the target sets `RPGDECK_BROWSER_SMOKE=1`.
+* **CI:** Added `make test-browser` to the main CI workflow. The `ubuntu-24.04` runner image already ships Chromium and Edge, so no browser install or Node harness is needed.
+* **Verification:** Local Edge run passed all 14 checks; the no-browser path skips; `make check` and `go build ./...` pass. `ISSUE-0009` is done.
+* **Remaining for v0.1:** The human 30-minute solo session in `docs/PLAYTEST_v0.1.md` is still the final gate.
+
 ## 2026-12-08 — v0.1 Release Candidate and Playtest Checklist
 * **Release candidate:** Tagged `v0.1.0-rc.1` so the pending 30-minute playtest gates the final `v0.1.0`. The release workflow marks hyphenated tags as GitHub prereleases.
 * **CI hardening:** The release workflow now checks out full history so `git describe` sees the tag, installs the mingw cross-compiler for the Windows build, and keeps the Linux WebKitGTK dependencies.

@@ -5,8 +5,9 @@ This project keeps the test path Go-native. Do not add Node, npm, or a browser t
 ## Commands
 
 ```bash
-make check   # fmt-check, tidy-check, vet, race tests (includes frontend contracts)
-make test    # race-enabled, uncached, shuffled tests
+make check         # fmt-check, tidy-check, vet, race tests (includes frontend contracts)
+make test          # race-enabled, uncached, shuffled tests
+make test-browser  # optional headless Chromium/Edge frontend smoke test
 make vet
 make fmt
 make cover
@@ -45,14 +46,16 @@ When the Wails surface changes, update the contract test in the same turn. New b
 
 ## Browser smoke tests
 
-When the exploration loop exists, add an optional headless Chromium smoke test for real DOM rendering and ES-module loading. Keep it:
+`make test-browser` runs one optional headless-browser check over the real embedded frontend. It is deliberately outside `make check`:
 
-- local and optional when Chromium is not installed,
-- deterministic with a stubbed Wails binding,
-- focused on boot, map rendering, and one or two interactions,
-- free of screenshot golden files unless they prove a real bug.
+- The Go test serves `index.html` and the ES modules with `httptest`, injecting a stub `window.go.app.Service` and a small smoke driver. The shipped frontend files are unchanged.
+- It launches the first Chromium-based browser found on `PATH` (`chromium`, `chromium-browser`, `google-chrome`, Edge) with `--headless=new --dump-dom --virtual-time-budget=20000`. Set `RPGDECK_BROWSER` to pick a specific binary.
+- The smoke driver waits for hydration, then asserts the topbar labels, clock/rumour/oracle lists, the radius-3 SVG board and party marker, and one real click: `ROLL` appends a formatted log entry through the stubbed backend.
+- It writes `PASS`/`FAIL` lines into the DOM; the Go test parses them and fails on any `FAIL`.
+- With no browser present, the test skips cleanly. Normal `make check` skips it as well; the target sets `RPGDECK_BROWSER_SMOKE=1`.
+- CI runs `make test-browser` on the `ubuntu-24.04` image, which already ships Chromium and Edge. No browser download or Node harness is involved.
 
-Do not make browser smoke tests a Node project. CI may install a system browser if needed.
+Keep selectors stable and assertions semantic. Avoid screenshot goldens unless they prove a real regression.
 
 ## Fuzzing
 

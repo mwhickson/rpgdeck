@@ -65,4 +65,4 @@ Decisions, verification output, links to commits, or follow-ups.
 | [0006](0006-exploration-loop.md) | done | P1 | Solo exploration loop and fog-of-war state transitions |
 | [0007](0007-markdown-session-export.md) | done | P2 | Markdown session export |
 | [0008](0008-release-workflow.md) | done | P2 | Release workflow and packaging metadata |
-| [0009](0009-browser-smoke-tests.md) | open | P3 | Optional headless browser smoke tests |
+| [0009](0009-browser-smoke-tests.md) | done | P3 | Optional headless browser smoke tests |

@@ -79,14 +79,15 @@ make build
 ## Testing
 
 ```bash
-make check     # gofmt + tidy + vet + race tests; run before every commit
-make test      # race-enabled, uncached, shuffled tests
+make check         # gofmt + tidy + vet + race tests; run before every commit
+make test          # race-enabled, uncached, shuffled tests
+make test-browser  # optional headless Chromium/Edge frontend smoke test
 make vet
-make fmt       # rewrite Go sources
-make cover     # coverage profile and function summary
+make fmt           # rewrite Go sources
+make cover         # coverage profile and function summary
 ```
 
-`make check` includes Go-side frontend contract tests that verify DOM ids referenced by JS exist in `index.html`, mobile tabs map to columns, local assets exist in the embedded bundle, every backend call matches an exported `app.Service` method, and forbidden patterns (`innerHTML`, `Math.random`, `eval`, `fetch`) stay out of the frontend. See `docs/TESTING.md` for the full test strategy.
+`make check` includes Go-side frontend contract tests that verify DOM ids referenced by JS exist in `index.html`, mobile tabs map to columns, local assets exist in the embedded bundle, every backend call matches an exported `app.Service` method, and forbidden patterns (`innerHTML`, `Math.random`, `eval`, `fetch`) stay out of the frontend. `make test-browser` adds an optional real-browser smoke check using a system Chromium or Edge; it stubs the Wails service and verifies hydration, the SVG board, and a roll interaction without Node. See `docs/TESTING.md` for the full test strategy.
 
 Fuzz seeds run as part of the normal suite. To explore further:
 
@@ -95,7 +96,7 @@ go test ./internal/dice -run='^$' -fuzz=FuzzParseAndRoll -fuzztime=30s
 go test ./internal/cartridge -run='^$' -fuzz=FuzzParseBytes -fuzztime=30s
 ```
 
-GitHub Actions runs `make check` and `make build` on every push to `main` and every pull request. Pushing a `v*` tag (or manually running the Release workflow) runs `make check` and `make release`, uploads versioned binaries plus a SHA-256 checksum file, and publishes a GitHub release for tag builds.
+GitHub Actions runs `make check`, `make test-browser`, and `make build` on every push to `main` and every pull request. Pushing a `v*` tag (or manually running the Release workflow) runs `make check` and `make release`, uploads versioned binaries plus a SHA-256 checksum file, and publishes a GitHub release for tag builds.
 
 ## Versioning
 
