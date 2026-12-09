@@ -45,22 +45,27 @@ twists = [
 [[tables.terrain.entries]]
 weight = 30
 value = "Open Plains"
+color = "#33503a"
 
 [[tables.terrain.entries]]
 weight = 25
 value = "Timberland"
+color = "#26402c"
 
 [[tables.terrain.entries]]
 weight = 20
 value = "Rough Hills"
+color = "#4a3a2a"
 
 [[tables.terrain.entries]]
 weight = 15
 value = "Fen & Mire"
+color = "#2d4147"
 
 [[tables.terrain.entries]]
 weight = 10
 value = "Craggy Highground"
+color = "#3d3a4a"
 
 [tables.landmark]
 [[tables.landmark.entries]]

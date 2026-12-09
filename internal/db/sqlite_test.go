@@ -171,6 +171,13 @@ func TestMigrateUpgradesExistingDatabase(t *testing.T) {
 	).Scan(&rumourTable); err != nil {
 		t.Errorf("rumours table missing after upgrade: %v", err)
 	}
+
+	if _, err := conn.ExecContext(ctx, `
+		INSERT INTO hexes (campaign_id, q, r, state, color)
+		VALUES ('camp-1', 0, 0, 'revealed', '#33503a')
+	`); err != nil {
+		t.Errorf("hex color column missing after upgrade: %v", err)
+	}
 }
 
 func TestMigrateRejectsNewerSchema(t *testing.T) {

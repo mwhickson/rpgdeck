@@ -221,6 +221,7 @@ type smokeHex struct {
 	R                 int    `json:"r"`
 	State             string `json:"state"`
 	Terrain           string `json:"terrain"`
+	Color             string `json:"color"`
 	Landmark          string `json:"landmark"`
 	EncounterGm       string `json:"encounterGm"`
 	EncounterRevealed bool   `json:"encounterRevealed"`
@@ -234,9 +235,11 @@ type smokeClock struct {
 }
 
 type smokeRumour struct {
+	ID      string `json:"id"`
 	Title   string `json:"title"`
 	TargetQ int    `json:"targetQ"`
 	TargetR int    `json:"targetR"`
+	Status  string `json:"status"`
 }
 
 type smokeLogEntry struct {
@@ -283,6 +286,7 @@ func smokeSnapshot() smokeSnapshotData {
 				R:        0,
 				State:    "revealed",
 				Terrain:  "Moor",
+				Color:    "#33503a",
 				Landmark: "Camp",
 			},
 			{
@@ -301,7 +305,7 @@ func smokeSnapshot() smokeSnapshotData {
 			{ID: "faction", Name: "Warden Patrols", Current: 2, Max: 6},
 		},
 		Rumours: []smokeRumour{
-			{Title: "Smoke rumour", TargetQ: 1, TargetR: -1},
+			{ID: "smoke-rumour", Title: "Smoke rumour", TargetQ: 1, TargetR: -1, Status: "active"},
 		},
 		Log: []smokeLogEntry{
 			{Timestamp: "2026-12-08T10:00:00Z", EntryType: "note", Summary: "First light."},
@@ -323,6 +327,7 @@ func smokeSnapshot() smokeSnapshotData {
 
 func smokeStubJS(fixture string) string {
 	return `const __smokeSnapshot = ` + fixture + `;
+function __smokeCopy() { return JSON.parse(JSON.stringify(__smokeSnapshot)); }
 window.__smokeErrors = [];
 window.addEventListener("error", function (event) {
   window.__smokeErrors.push(String(event.message || event));
@@ -364,6 +369,26 @@ window.go = {
       SaveMarkdownExport: function () {
         return Promise.resolve({ path: "/tmp/smoke.md", markdown: "# Smoke" });
       },
+      AdjustClock: function (id, delta) {
+        const next = __smokeCopy();
+        const clock = next.clocks.find(function (c) { return c.id === id; });
+        if (clock) {
+          clock.current = Math.max(0, Math.min(clock.max, clock.current + delta));
+        }
+        return Promise.resolve(next);
+      },
+      SaveHexNote: function (q, r, notes) {
+        const next = __smokeCopy();
+        const hex = next.hexes.find(function (h) { return h.q === q && h.r === r; });
+        if (hex) hex.notes = notes;
+        return Promise.resolve(next);
+      },
+      ResolveRumour: function (id) {
+        const next = __smokeCopy();
+        next.rumours = next.rumours.filter(function (rumour) { return rumour.id !== id; });
+        return Promise.resolve(next);
+      },
+      ResetBoard: function () { return Promise.resolve(__smokeCopy()); },
     },
   },
 };`
@@ -424,6 +449,11 @@ function waitFor(predicate, timeoutMs) {
     const hexCount = document.querySelectorAll("#hex-canvas-wrap svg polygon.hex-poly").length;
     check("board renders radius-3 grid", hexCount === 37, String(hexCount));
     check("party marker renders", document.querySelectorAll("#hex-canvas-wrap svg text.hex-party").length === 1);
+    const revealedTile = document.querySelector("#hex-canvas-wrap svg polygon.hex-poly.revealed");
+    check("revealed tile uses cartridge color", Boolean(revealedTile) && revealedTile.style.fill !== "", revealedTile ? revealedTile.style.fill : "<missing>");
+    check("clock controls render", document.querySelectorAll("#clock-list .clock-btn").length === 4, String(document.querySelectorAll("#clock-list .clock-btn").length));
+    check("notes editor renders", document.querySelectorAll("#hex-inspector .notes-input").length === 1);
+    check("reset control renders", Boolean(document.getElementById("btn-reset-board")));
 
     const logBefore = document.querySelectorAll("#session-log .log-line").length;
     check("stored log hydrates newest first", logBefore === 2 && document.getElementById("session-log").textContent.includes("Moved to 01.02."), String(logBefore));
@@ -435,6 +465,32 @@ function waitFor(predicate, timeoutMs) {
 
     check("roll click appends log entry", document.getElementById("session-log").textContent.includes("[ROLL] 3d6 -> 11 [3,4,4]"));
     check("roll click keeps prior entries", document.querySelectorAll("#session-log .log-line").length === 3, String(document.querySelectorAll("#session-log .log-line").length));
+
+    document.querySelector("#clock-list .clock-item:first-child .clock-btn:last-child").click();
+    await waitFor(function () {
+      return document.querySelector("#clock-list .clock-value").textContent.includes("[5/6]");
+    }, 5000);
+    check("clock increment updates value", document.querySelector("#clock-list .clock-value").textContent.includes("[5/6]"));
+
+    const notesInput = document.querySelector("#hex-inspector .notes-input");
+    notesInput.value = "Smoke note";
+    notesInput.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector("#hex-inspector .notes-actions button").click();
+    await waitFor(function () {
+      const input = document.querySelector("#hex-inspector .notes-input");
+      return Boolean(input) && input.value === "Smoke note";
+    }, 5000);
+    check("note save round-trips", document.querySelector("#hex-inspector .notes-input").value === "Smoke note");
+
+    const resetButton = document.getElementById("btn-reset-board");
+    resetButton.click();
+    check("reset arms before committing", resetButton.textContent === "CONFIRM RESET", resetButton.textContent);
+    resetButton.click();
+    await waitFor(function () {
+      return resetButton.textContent === "RESET BOARD";
+    }, 5000);
+    check("reset completes", resetButton.textContent === "RESET BOARD", resetButton.textContent);
+
     check("no page errors", window.__smokeErrors.length === 0, window.__smokeErrors.join("; "));
   } catch (err) {
     results.push("FAIL smoke driver exception [" + (err && err.message ? err.message : String(err)) + "]");

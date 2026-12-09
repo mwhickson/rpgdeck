@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mwhickson/rpgdeck/internal/cartridge"
@@ -91,6 +92,9 @@ func TestStockAndRevealHexPersistAndPlayerMask(t *testing.T) {
 	if fullHex.Terrain == "" || fullHex.Landmark == "" {
 		t.Errorf("stocked hex missing content: %+v", fullHex)
 	}
+	if fullHex.Color == "" {
+		t.Error("stocked hex is missing its cartridge terrain color")
+	}
 	if fullHex.State != repo.HexStateFogged {
 		t.Errorf("stocked hex state = %q, want fogged", fullHex.State)
 	}
@@ -105,6 +109,9 @@ func TestStockAndRevealHexPersistAndPlayerMask(t *testing.T) {
 	hidden := findHex(t, player, 1, 0)
 	if hidden.EncounterGM != "" {
 		t.Errorf("player snapshot leaked hidden encounter: %q", hidden.EncounterGM)
+	}
+	if hidden.Terrain != "" || hidden.Color != "" || hidden.Landmark != "" || hidden.Notes != "" {
+		t.Errorf("player snapshot leaked hidden hex content: %+v", hidden)
 	}
 	if len(player.Log) != 0 {
 		t.Errorf("player snapshot carried %d log entries, want 0", len(player.Log))
@@ -356,5 +363,245 @@ func TestLoadStateSurvivesRestart(t *testing.T) {
 	}
 	if len(campaigns) != 1 {
 		t.Errorf("campaign count after restart = %d, want 1", len(campaigns))
+	}
+}
+
+func TestSaveHexNotePersistsLogsAndExports(t *testing.T) {
+	svc := newTestService(t)
+	if _, err := svc.LoadState(); err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+
+	notes := "## Ruins\n\n- Hidden cellar\n- Tripwire at the north door"
+	snapshot, err := svc.SaveHexNote(1, 0, notes)
+	if err != nil {
+		t.Fatalf("SaveHexNote: %v", err)
+	}
+	if got := findHex(t, snapshot, 1, 0).Notes; got != notes {
+		t.Errorf("hex notes = %q, want %q", got, notes)
+	}
+	last := snapshot.Log[len(snapshot.Log)-1]
+	if !strings.Contains(last.Summary, "Updated notes for hex") {
+		t.Errorf("note log summary = %q", last.Summary)
+	}
+
+	markdown, err := svc.ExportMarkdown()
+	if err != nil {
+		t.Fatalf("ExportMarkdown: %v", err)
+	}
+	if !strings.Contains(markdown, "Hidden cellar") {
+		t.Error("full export omitted hex notes")
+	}
+
+	cleared, err := svc.SaveHexNote(1, 0, "")
+	if err != nil {
+		t.Fatalf("SaveHexNote clear: %v", err)
+	}
+	if got := findHex(t, cleared, 1, 0).Notes; got != "" {
+		t.Errorf("cleared notes = %q, want empty", got)
+	}
+	if got := cleared.Log[len(cleared.Log)-1].Summary; !strings.Contains(got, "Cleared notes") {
+		t.Errorf("clear log summary = %q", got)
+	}
+
+	if _, err := svc.SaveHexNote(20, 20, "outside"); err == nil {
+		t.Error("SaveHexNote accepted a hex outside the board")
+	}
+	if _, err := svc.SaveHexNote(0, 0, strings.Repeat("x", maxHexNoteBytes+1)); err == nil {
+		t.Error("SaveHexNote accepted oversized notes")
+	}
+}
+
+func TestAdjustClockClampsAndLogs(t *testing.T) {
+	svc := newTestService(t)
+	if _, err := svc.LoadState(); err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+
+	clockValue := func(snapshot StateSnapshot, id string) int {
+		t.Helper()
+		for _, clock := range snapshot.Clocks {
+			if clock.ID == id {
+				return clock.Current
+			}
+		}
+		t.Fatalf("clock %q missing from snapshot", id)
+		return 0
+	}
+
+	snapshot, err := svc.AdjustClock("torches", 2)
+	if err != nil {
+		t.Fatalf("AdjustClock +2: %v", err)
+	}
+	if got := clockValue(snapshot, "torches"); got != 3 {
+		t.Errorf("torches after +2 = %d, want 3", got)
+	}
+	if last := snapshot.Log[len(snapshot.Log)-1]; last.EntryType != repo.EntryTypeClock {
+		t.Errorf("clock log entry type = %q", last.EntryType)
+	}
+
+	snapshot, err = svc.AdjustClock("torches", -10)
+	if err != nil {
+		t.Fatalf("AdjustClock -10: %v", err)
+	}
+	if got := clockValue(snapshot, "torches"); got != 0 {
+		t.Errorf("torches after -10 = %d, want 0", got)
+	}
+
+	snapshot, err = svc.AdjustClock("torches", 10)
+	if err != nil {
+		t.Fatalf("AdjustClock +10: %v", err)
+	}
+	if got := clockValue(snapshot, "torches"); got != 6 {
+		t.Errorf("torches after +10 = %d, want 6", got)
+	}
+
+	if _, err := svc.AdjustClock("torches", 0); err == nil {
+		t.Error("AdjustClock accepted a zero delta")
+	}
+	if _, err := svc.AdjustClock("", 1); err == nil {
+		t.Error("AdjustClock accepted an empty id")
+	}
+	if _, err := svc.AdjustClock("missing", 1); err == nil {
+		t.Error("AdjustClock accepted an unknown id")
+	}
+}
+
+func TestResolveRumourDropsFromPlayerLeads(t *testing.T) {
+	svc := newTestService(t)
+	if _, err := svc.LoadState(); err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+
+	snapshot, err := svc.ResolveRumour("rumour-1")
+	if err != nil {
+		t.Fatalf("ResolveRumour: %v", err)
+	}
+	if last := snapshot.Log[len(snapshot.Log)-1]; !strings.Contains(last.Summary, "Resolved rumour") {
+		t.Errorf("resolve log summary = %q", last.Summary)
+	}
+
+	player, err := svc.LoadPlayerState()
+	if err != nil {
+		t.Fatalf("LoadPlayerState: %v", err)
+	}
+	if len(player.Rumours) != 1 {
+		t.Errorf("player active rumours = %d, want 1", len(player.Rumours))
+	}
+
+	before := len(snapshot.Log)
+	again, err := svc.ResolveRumour("rumour-1")
+	if err != nil {
+		t.Fatalf("ResolveRumour again: %v", err)
+	}
+	if len(again.Log) != before {
+		t.Errorf("re-resolving appended %d log entries, want 0", len(again.Log)-before)
+	}
+
+	if _, err := svc.ResolveRumour("missing"); err == nil {
+		t.Error("ResolveRumour accepted an unknown id")
+	}
+}
+
+func TestResetBoardKeepsNotesAndRepinsCartridge(t *testing.T) {
+	svc := newTestService(t)
+	if _, err := svc.LoadState(); err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	if _, err := svc.SaveHexNote(1, 0, "keep this note"); err != nil {
+		t.Fatalf("SaveHexNote: %v", err)
+	}
+	if _, err := svc.StockHex(1, 0); err != nil {
+		t.Fatalf("StockHex: %v", err)
+	}
+	if _, err := svc.MoveParty(1, 0); err != nil {
+		t.Fatalf("MoveParty: %v", err)
+	}
+	if _, err := svc.AdjustClock("torches", 3); err != nil {
+		t.Fatalf("AdjustClock: %v", err)
+	}
+
+	stored, err := currentCampaign(t.Context(), repo.New(svc.db))
+	if err != nil {
+		t.Fatalf("currentCampaign: %v", err)
+	}
+	stored.CartridgeHash = "0000000000000000000000000000000000000000000000000000000000000000"
+	if err := repo.New(svc.db).UpdateCampaign(t.Context(), stored); err != nil {
+		t.Fatalf("UpdateCampaign: %v", err)
+	}
+
+	snapshot, err := svc.ResetBoard()
+	if err != nil {
+		t.Fatalf("ResetBoard: %v", err)
+	}
+	if !snapshot.CartridgeStatus.Matches {
+		t.Errorf("reset did not re-pin the cartridge: %+v", snapshot.CartridgeStatus)
+	}
+	if snapshot.Campaign.PartyQ != 0 || snapshot.Campaign.PartyR != 0 {
+		t.Errorf("party after reset = (%d,%d), want (0,0)", snapshot.Campaign.PartyQ, snapshot.Campaign.PartyR)
+	}
+	if snapshot.Campaign.WorldDay != 1 || snapshot.Campaign.WorldWatch != 1 {
+		t.Errorf("world after reset = day %d watch %d, want 1/1", snapshot.Campaign.WorldDay, snapshot.Campaign.WorldWatch)
+	}
+
+	start := findHex(t, snapshot, 0, 0)
+	if start.State != repo.HexStateRevealed || start.Terrain == "" {
+		t.Errorf("start hex after reset = %+v, want revealed with terrain", start)
+	}
+
+	reset := findHex(t, snapshot, 1, 0)
+	if reset.State != repo.HexStateFogged {
+		t.Errorf("hex state after reset = %q, want fogged", reset.State)
+	}
+	if reset.Terrain != "" || reset.Color != "" || reset.Landmark != "" || reset.EncounterGM != "" {
+		t.Errorf("reset hex retained generated content: %+v", reset)
+	}
+	if reset.Notes != "keep this note" {
+		t.Errorf("reset hex notes = %q, want preserved note", reset.Notes)
+	}
+
+	for _, clock := range snapshot.Clocks {
+		switch clock.ID {
+		case "torches":
+			if clock.Current != 1 {
+				t.Errorf("torches after reset = %d, want 1", clock.Current)
+			}
+		case "wardens":
+			if clock.Current != 2 {
+				t.Errorf("wardens after reset = %d, want 2", clock.Current)
+			}
+		}
+	}
+	if last := snapshot.Log[len(snapshot.Log)-1]; !strings.Contains(last.Summary, "Reset board") {
+		t.Errorf("reset log summary = %q", last.Summary)
+	}
+}
+
+func TestSpoilerMaskHidesEncounterTextInLog(t *testing.T) {
+	svc := newTestService(t)
+	if _, err := svc.LoadState(); err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	if _, err := svc.LogEvent("move", "Moved to 01.02; encounter: Secret grue"); err != nil {
+		t.Fatalf("LogEvent: %v", err)
+	}
+
+	masked, err := svc.LoadState()
+	if err != nil {
+		t.Fatalf("LoadState masked: %v", err)
+	}
+	if got := masked.Log[len(masked.Log)-1].Summary; strings.Contains(got, "Secret grue") {
+		t.Errorf("masked snapshot leaked encounter text: %q", got)
+	}
+
+	if _, err := svc.ToggleSpoilerMask(); err != nil {
+		t.Fatalf("ToggleSpoilerMask: %v", err)
+	}
+	open, err := svc.LoadState()
+	if err != nil {
+		t.Fatalf("LoadState open: %v", err)
+	}
+	if got := open.Log[len(open.Log)-1].Summary; !strings.Contains(got, "Secret grue") {
+		t.Errorf("open snapshot hid encounter text: %q", got)
 	}
 }

@@ -66,3 +66,10 @@ Decisions, verification output, links to commits, or follow-ups.
 | [0007](0007-markdown-session-export.md) | done | P2 | Markdown session export |
 | [0008](0008-release-workflow.md) | done | P2 | Release workflow and packaging metadata |
 | [0009](0009-browser-smoke-tests.md) | done | P3 | Optional headless browser smoke tests |
+| [0010](0010-v0.1-playtest-fixes.md) | done | P1 | v0.1 playtest fixes |
+| [0011](0011-persistent-points-of-interest.md) | open | P2 | Persistent points of interest with encounter tables |
+| [0012](0012-dice-grammar-expansion.md) | open | P3 | Expand dice grammar |
+| [0013](0013-weather-hex-element.md) | open | P3 | Weather as a separate hex element |
+| [0014](0014-theming-and-board-pins.md) | open | P3 | Theming and board pins |
+| [0015](0015-cartridge-editor.md) | open | P3 | Built-in cartridge editor |
+| [0016](0016-cartridge-reload-from-disk.md) | open | P2 | Reload cartridge from disk |

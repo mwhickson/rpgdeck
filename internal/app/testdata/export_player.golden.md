@@ -2,7 +2,7 @@
 
 - Campaign ID: `campaign-1`
 - Cartridge: Frontier Starter (Demo) (`starter-frontier`) v0.1.0
-- Cartridge hash: `d9d6966a5060c58a3da68da902517c1b10f9c6ebfd661dad28a5fad678ec9f04`
+- Cartridge hash: `7ae1e00b76e4ff5d06e109c949f564facffad9857d50d369943ab9a527ff8052`
 - World: day 1, watch 1 of 3
 
 ## Session Log

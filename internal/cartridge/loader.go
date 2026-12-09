@@ -15,7 +15,10 @@ import (
 
 const DefaultMaxDepth = 10
 
-var tokenRe = regexp.MustCompile(`\{(table|roll|oracle):([a-zA-Z0-9_-]+)\}`)
+var (
+	tokenRe    = regexp.MustCompile(`\{(table|roll|oracle):([a-zA-Z0-9_-]+)\}`)
+	hexColorRe = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
+)
 
 type Meta struct {
 	ID                   string `toml:"id"`
@@ -39,6 +42,8 @@ type OracleConfig struct {
 type Entry struct {
 	Weight int    `toml:"weight"`
 	Value  string `toml:"value"`
+	// Color is an optional hex colour for map rendering, e.g. "#3f6b43".
+	Color string `toml:"color"`
 }
 
 type Table struct {
@@ -89,6 +94,9 @@ func ParseBytes(data []byte) (Cartridge, error) {
 			if e.Weight <= 0 {
 				return Cartridge{}, fmt.Errorf("table %q entry has non-positive weight %d", name, e.Weight)
 			}
+			if e.Color != "" && !validHexColor(e.Color) {
+				return Cartridge{}, fmt.Errorf("table %q entry has invalid color %q (want #rgb or #rrggbb)", name, e.Color)
+			}
 		}
 		if tbl.totalWeight() <= 0 {
 			return Cartridge{}, fmt.Errorf("table %q total weight must be positive", name)
@@ -111,35 +119,56 @@ func ParseBytes(data []byte) (Cartridge, error) {
 	return c, nil
 }
 
-// RollTable picks a weighted entry from a named table and expands inline tokens.
-func (c Cartridge) RollTable(rng *rand.Rand, tableName string) (string, error) {
-	if rng == nil {
-		return "", errors.New("rng must not be nil")
-	}
-	return c.resolveTable(rng, tableName, 0)
+func validHexColor(value string) bool {
+	return hexColorRe.MatchString(value)
 }
 
-func (c Cartridge) resolveTable(rng *rand.Rand, tableName string, depth int) (string, error) {
+// RollTable picks a weighted entry from a named table and expands inline tokens.
+func (c Cartridge) RollTable(rng *rand.Rand, tableName string) (string, error) {
+	entry, err := c.RollEntry(rng, tableName)
+	return entry.Value, err
+}
+
+// RollEntry is RollTable plus the entry metadata, so callers can persist
+// presentation hints such as a terrain colour alongside the rolled value.
+func (c Cartridge) RollEntry(rng *rand.Rand, tableName string) (Entry, error) {
+	if rng == nil {
+		return Entry{}, errors.New("rng must not be nil")
+	}
+	return c.resolveEntry(rng, tableName, 0)
+}
+
+func (c Cartridge) resolveEntry(rng *rand.Rand, tableName string, depth int) (Entry, error) {
 	if depth > DefaultMaxDepth {
-		return "", fmt.Errorf("max table expansion depth (%d) exceeded at %q", DefaultMaxDepth, tableName)
+		return Entry{}, fmt.Errorf("max table expansion depth (%d) exceeded at %q", DefaultMaxDepth, tableName)
 	}
 	tbl, ok := c.Tables[tableName]
 	if !ok {
-		return "", fmt.Errorf("unknown table %q", tableName)
+		return Entry{}, fmt.Errorf("unknown table %q", tableName)
 	}
 
 	pick := rng.Intn(tbl.totalWeight())
 	running := 0
-	var chosen string
+	var chosen Entry
 	for _, e := range tbl.Entries {
 		running += e.Weight
 		if pick < running {
-			chosen = e.Value
+			chosen = e
 			break
 		}
 	}
 
-	return c.interpolate(rng, chosen, depth+1)
+	value, err := c.interpolate(rng, chosen.Value, depth+1)
+	if err != nil {
+		return Entry{}, err
+	}
+	chosen.Value = value
+	return chosen, nil
+}
+
+func (c Cartridge) resolveTable(rng *rand.Rand, tableName string, depth int) (string, error) {
+	entry, err := c.resolveEntry(rng, tableName, depth)
+	return entry.Value, err
 }
 
 func (c Cartridge) interpolate(rng *rand.Rand, template string, depth int) (string, error) {

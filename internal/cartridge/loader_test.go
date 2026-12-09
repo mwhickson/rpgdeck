@@ -97,3 +97,65 @@ value = "loop -> {table:a}"
 		t.Fatal("expected recursion guard error on cyclic table reference, got nil")
 	}
 }
+
+func TestRollEntryCarriesColorMetadata(t *testing.T) {
+	c, err := Starter()
+	if err != nil {
+		t.Fatalf("Starter() failed: %v", err)
+	}
+
+	rng := rand.New(rand.NewSource(42))
+	for i := 0; i < 50; i++ {
+		entry, err := c.RollEntry(rng, "terrain")
+		if err != nil {
+			t.Fatalf("RollEntry(terrain): %v", err)
+		}
+		if entry.Value == "" {
+			t.Fatal("RollEntry returned an empty value")
+		}
+		if entry.Color == "" {
+			t.Fatalf("starter terrain entry %q has no color", entry.Value)
+		}
+		if !validHexColor(entry.Color) {
+			t.Fatalf("starter terrain color %q is invalid", entry.Color)
+		}
+	}
+}
+
+func TestParseRejectsInvalidColor(t *testing.T) {
+	for _, color := range []string{"red", "#12", "#12345", "#gggggg", "33503a"} {
+		payload := `
+[meta]
+id = "bad-color"
+name = "Bad Color"
+
+[tables.terrain]
+[[tables.terrain.entries]]
+weight = 10
+value = "Plains"
+color = "` + color + `"
+`
+		if _, err := ParseBytes([]byte(payload)); err == nil {
+			t.Errorf("ParseBytes accepted invalid color %q", color)
+		}
+	}
+}
+
+func TestParseAcceptsShortAndLongHexColors(t *testing.T) {
+	for _, color := range []string{"#abc", "#aabbcc", ""} {
+		payload := `
+[meta]
+id = "color-test"
+name = "Color Test"
+
+[tables.terrain]
+[[tables.terrain.entries]]
+weight = 10
+value = "Plains"
+color = "` + color + `"
+`
+		if _, err := ParseBytes([]byte(payload)); err != nil {
+			t.Errorf("ParseBytes rejected color %q: %v", color, err)
+		}
+	}
+}

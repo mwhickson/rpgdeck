@@ -101,6 +101,7 @@ func TestHexClockRumourCRUD(t *testing.T) {
 		R:                 3,
 		State:             repo.HexStateRevealed,
 		Terrain:           "Open Plains",
+		Color:             "#33503a",
 		Landmark:          "Old Tower",
 		EncounterGM:       "Quiet camp",
 		EncounterRevealed: true,

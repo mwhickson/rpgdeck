@@ -86,6 +86,7 @@ erDiagram
         int r PK
         string state "fogged | rumoured | revealed"
         string terrain
+        string color "optional #rgb or #rrggbb"
         string landmark
         string encounter_gm
         bool encounter_revealed

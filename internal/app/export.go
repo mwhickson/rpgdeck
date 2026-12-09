@@ -164,6 +164,25 @@ func renderDetails(entry repo.SessionLog) string {
 		return ""
 	}
 
+	if jsonHasKey(raw, "notes") {
+		var details hexNoteDetails
+		if err := json.Unmarshal([]byte(raw), &details); err == nil {
+			return renderHexNote(details)
+		}
+	}
+	if jsonHasKey(raw, "clockId") {
+		var details clockAdjustDetails
+		if err := json.Unmarshal([]byte(raw), &details); err == nil {
+			return renderClockAdjust(details)
+		}
+	}
+	if jsonHasKey(raw, "rumourId") {
+		var details rumourResolveDetails
+		if err := json.Unmarshal([]byte(raw), &details); err == nil {
+			return renderRumourResolve(details)
+		}
+	}
+
 	switch entry.EntryType {
 	case repo.EntryTypeMove:
 		var details moveDetails
@@ -175,9 +194,56 @@ func renderDetails(entry repo.SessionLog) string {
 		if err := json.Unmarshal([]byte(raw), &check); err == nil && check.Chance != "" {
 			return renderEncounterCheck(check)
 		}
+		var hex hexActionDetails
+		if err := json.Unmarshal([]byte(raw), &hex); err == nil && (hex.Terrain != "" || hex.Landmark != "") {
+			return renderHexAction(hex)
+		}
 	}
 
 	return fmt.Sprintf("```json\n%s\n```", raw)
+}
+
+func jsonHasKey(raw, key string) bool {
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &probe); err != nil {
+		return false
+	}
+	_, ok := probe[key]
+	return ok
+}
+
+func renderHexNote(details hexNoteDetails) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "- Hex: %s\n", hexLabel(details.Q, details.R))
+	if strings.TrimSpace(details.Notes) == "" {
+		b.WriteString("- Notes cleared\n")
+		return b.String()
+	}
+	b.WriteString("\n")
+	b.WriteString(details.Notes)
+	b.WriteString("\n")
+	return b.String()
+}
+
+func renderClockAdjust(details clockAdjustDetails) string {
+	return fmt.Sprintf("- Clock: %s [%d/%d] -> [%d/%d]\n",
+		details.Name, details.From, details.Max, details.To, details.Max)
+}
+
+func renderRumourResolve(details rumourResolveDetails) string {
+	return fmt.Sprintf("- Rumour: %s\n- Target: %s\n- Status: resolved\n",
+		details.Title, hexLabel(details.TargetQ, details.TargetR))
+}
+
+func renderHexAction(details hexActionDetails) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "- Hex: %s\n", hexLabel(details.Q, details.R))
+	fmt.Fprintf(&b, "- Terrain: %s\n", details.Terrain)
+	fmt.Fprintf(&b, "- Landmark: %s\n", details.Landmark)
+	if details.Encounter != "" {
+		fmt.Fprintf(&b, "- Encounter: %s\n", details.Encounter)
+	}
+	return b.String()
 }
 
 func renderMoveDetails(details moveDetails) string {

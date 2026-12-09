@@ -158,18 +158,19 @@ func (s *store) DeleteCampaign(ctx context.Context, id string) error {
 func (s *store) UpsertHex(ctx context.Context, h Hex) error {
 	_, err := s.exec.ExecContext(ctx, `
 		INSERT INTO hexes
-			(campaign_id, q, r, state, terrain, landmark, encounter_gm,
+			(campaign_id, q, r, state, terrain, color, landmark, encounter_gm,
 			 encounter_revealed, notes)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(campaign_id, q, r) DO UPDATE SET
 			state = excluded.state,
 			terrain = excluded.terrain,
+			color = excluded.color,
 			landmark = excluded.landmark,
 			encounter_gm = excluded.encounter_gm,
 			encounter_revealed = excluded.encounter_revealed,
 			notes = excluded.notes
 	`,
-		h.CampaignID, h.Q, h.R, h.State, h.Terrain, h.Landmark, h.EncounterGM,
+		h.CampaignID, h.Q, h.R, h.State, h.Terrain, h.Color, h.Landmark, h.EncounterGM,
 		boolToInt(h.EncounterRevealed), h.Notes,
 	)
 	if err != nil {
@@ -180,7 +181,7 @@ func (s *store) UpsertHex(ctx context.Context, h Hex) error {
 
 func (s *store) GetHex(ctx context.Context, campaignID string, q, r int) (Hex, error) {
 	row := s.exec.QueryRowContext(ctx, `
-		SELECT campaign_id, q, r, state, terrain, landmark, encounter_gm,
+		SELECT campaign_id, q, r, state, terrain, color, landmark, encounter_gm,
 		       encounter_revealed, notes
 		FROM hexes WHERE campaign_id = ? AND q = ? AND r = ?
 	`, campaignID, q, r)
@@ -197,7 +198,7 @@ func (s *store) GetHex(ctx context.Context, campaignID string, q, r int) (Hex, e
 
 func (s *store) ListHexes(ctx context.Context, campaignID string) ([]Hex, error) {
 	rows, err := s.exec.QueryContext(ctx, `
-		SELECT campaign_id, q, r, state, terrain, landmark, encounter_gm,
+		SELECT campaign_id, q, r, state, terrain, color, landmark, encounter_gm,
 		       encounter_revealed, notes
 		FROM hexes WHERE campaign_id = ? ORDER BY q, r
 	`, campaignID)
@@ -459,7 +460,7 @@ func scanHex(src scannable) (Hex, error) {
 		revealed int
 	)
 	if err := src.Scan(
-		&h.CampaignID, &h.Q, &h.R, &h.State, &h.Terrain, &h.Landmark,
+		&h.CampaignID, &h.Q, &h.R, &h.State, &h.Terrain, &h.Color, &h.Landmark,
 		&h.EncounterGM, &revealed, &h.Notes,
 	); err != nil {
 		return Hex{}, err

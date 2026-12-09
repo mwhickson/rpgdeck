@@ -16,6 +16,9 @@ const state = {
   rumours: [],
   logs: [],
   oracleTiers: [],
+  noteDraftKey: "",
+  noteDraft: "",
+  resetArmed: false,
 };
 
 function keyOf(q, r) {
@@ -28,14 +31,16 @@ function getSelectedHex() {
 
 function appendLog(tag, message) {
   const ts = new Date().toISOString().slice(11, 19);
-  state.logs.unshift(`[${ts}] [${tag}] ${message}`);
+  state.logs.unshift({ ts, tag: String(tag).toUpperCase(), message });
   renderLog();
 }
 
 function formatLogEntry(entry) {
-  const ts = (entry.timestamp || "").slice(11, 19) || "--:--:--";
-  const tag = (entry.entryType || "note").toUpperCase();
-  return `[${ts}] [${tag}] ${entry.summary}`;
+  return {
+    ts: (entry.timestamp || "").slice(11, 19) || "--:--:--",
+    tag: (entry.entryType || "note").toUpperCase(),
+    message: entry.summary,
+  };
 }
 
 function backend() {
@@ -61,9 +66,11 @@ function hydrateHexes(saved, party) {
       label: base.label,
       state: stored.state,
       terrain: stored.terrain,
+      color: stored.color || "",
       landmark: stored.landmark,
       encounter: stored.encounterGm || "",
       encounterRevealed: Boolean(stored.encounterRevealed),
+      notes: stored.notes || "",
     };
   });
 }
@@ -91,9 +98,14 @@ function applySnapshot(snapshot) {
     current: c.current,
     max: c.max,
   }));
-  state.rumours = (snapshot.rumours || []).map(
-    (r) => `${hexLabel(r.targetQ, r.targetR)}: ${r.title}`
-  );
+  state.rumours = (snapshot.rumours || [])
+    .filter((r) => !r.status || r.status === "active")
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      targetQ: r.targetQ,
+      targetR: r.targetR,
+    }));
   state.logs = (snapshot.log || []).map(formatLogEntry).reverse();
   state.oracleTiers = snapshot.oracleTiers || [];
   state.cartridgeName = `${snapshot.cartridge.name} (${snapshot.cartridge.id})`;
@@ -228,6 +240,56 @@ async function handleClearLog() {
   }
 }
 
+async function handleSaveNote(q, r, notes) {
+  try {
+    const snapshot = await backend().SaveHexNote(q, r, notes);
+    state.noteDraftKey = "";
+    state.noteDraft = "";
+    applySnapshot(snapshot);
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
+}
+
+async function handleAdjustClock(id, delta) {
+  try {
+    const snapshot = await backend().AdjustClock(id, delta);
+    applySnapshot(snapshot);
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
+}
+
+async function handleResolveRumour(id) {
+  try {
+    const snapshot = await backend().ResolveRumour(id);
+    applySnapshot(snapshot);
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
+}
+
+async function handleResetBoard() {
+  const btn = document.getElementById("btn-reset-board");
+  if (!state.resetArmed) {
+    state.resetArmed = true;
+    btn.textContent = "CONFIRM RESET";
+    btn.setAttribute("aria-pressed", "true");
+    return;
+  }
+  state.resetArmed = false;
+  btn.textContent = "RESET BOARD";
+  btn.setAttribute("aria-pressed", "false");
+  try {
+    const snapshot = await backend().ResetBoard();
+    state.noteDraftKey = "";
+    state.noteDraft = "";
+    applySnapshot(snapshot);
+  } catch (err) {
+    appendLog("ERR", errorMessage(err));
+  }
+}
+
 async function handleExportLog() {
   const output = document.getElementById("export-output");
   const logStream = document.getElementById("session-log");
@@ -265,26 +327,59 @@ function renderTopbar() {
 function renderLists() {
   const rList = document.getElementById("rumour-list");
   rList.replaceChildren(
-    ...state.rumours.map((text) => {
+    ...state.rumours.map((rumour) => {
       const li = document.createElement("li");
-      li.textContent = text;
+      li.className = "rumour-item";
+
+      const text = document.createElement("span");
+      text.className = "rumour-text";
+      text.textContent = `${hexLabel(rumour.targetQ, rumour.targetR)}: ${rumour.title}`;
+
+      const resolve = document.createElement("button");
+      resolve.type = "button";
+      resolve.className = "inline-btn";
+      resolve.textContent = "RESOLVE";
+      resolve.setAttribute("aria-label", `Resolve rumour ${rumour.title}`);
+      resolve.addEventListener("click", () => handleResolveRumour(rumour.id));
+
+      li.append(text, resolve);
       return li;
     })
   );
 
   const cList = document.getElementById("clock-list");
   cList.replaceChildren(
-    ...state.clocks.map((c) => {
+    ...state.clocks.map((clock) => {
       const item = document.createElement("div");
       item.className = "clock-item";
 
       const name = document.createElement("span");
-      name.textContent = c.name;
+      name.className = "clock-name";
+      name.textContent = clock.name;
+
+      const controls = document.createElement("span");
+      controls.className = "clock-controls";
+
+      const dec = document.createElement("button");
+      dec.type = "button";
+      dec.className = "clock-btn";
+      dec.textContent = "-";
+      dec.setAttribute("aria-label", `Decrease ${clock.name}`);
+      dec.addEventListener("click", () => handleAdjustClock(clock.id, -1));
 
       const value = document.createElement("span");
-      value.textContent = `[${c.current}/${c.max}]`;
+      value.className = "clock-value";
+      value.textContent = `[${clock.current}/${clock.max}]`;
 
-      item.append(name, value);
+      const inc = document.createElement("button");
+      inc.type = "button";
+      inc.className = "clock-btn";
+      inc.textContent = "+";
+      inc.setAttribute("aria-label", `Increase ${clock.name}`);
+      inc.addEventListener("click", () => handleAdjustClock(clock.id, 1));
+
+      controls.append(dec, value, inc);
+      item.append(name, controls);
       return item;
     })
   );
@@ -308,6 +403,16 @@ function renderOracleOptions() {
   if (even) select.value = even.name;
 }
 
+function selectHex(key) {
+  state.selectedKey = key;
+  if (state.noteDraftKey !== key) {
+    state.noteDraftKey = "";
+    state.noteDraft = "";
+  }
+  renderHexGrid();
+  renderInspector();
+}
+
 function renderHexGrid() {
   const wrap = document.getElementById("hex-canvas-wrap");
   const radius = 26;
@@ -324,11 +429,10 @@ function renderHexGrid() {
       "class",
       `hex-poly ${h.state === "revealed" ? "revealed" : ""} ${isSelected ? "selected" : ""}`
     );
-    poly.addEventListener("click", () => {
-      state.selectedKey = keyOf(h.q, h.r);
-      renderHexGrid();
-      renderInspector();
-    });
+    if (h.state === "revealed" && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(h.color || "")) {
+      poly.style.fill = h.color;
+    }
+    poly.addEventListener("click", () => selectHex(keyOf(h.q, h.r)));
 
     const lbl = document.createElementNS(svgNS, "text");
     lbl.setAttribute("x", String(x));
@@ -358,19 +462,66 @@ function renderInspector() {
   const box = document.getElementById("hex-inspector");
   if (!hex) return;
 
+  const key = keyOf(hex.q, hex.r);
   readout.textContent = `SEL: ${hex.label} (${hex.state})`;
+
+  const hidden = state.spoilerMask && hex.state !== "revealed";
+  const maskedText = "[MASKED - reveal hex to inspect]";
+  const terrain = hidden ? maskedText : hex.terrain || "unknown";
+  const landmark = hidden ? maskedText : hex.landmark || "none";
   const encText = !hex.encounter
     ? "none rolled"
-    : state.spoilerMask && !hex.encounterRevealed
-      ? "[MASKED - reveal hex to inspect]"
+    : hidden || (state.spoilerMask && !hex.encounterRevealed)
+      ? maskedText
       : hex.encounter;
 
-  box.textContent = [
-    `HEX: ${hex.label} [${hex.state}]`,
-    `TERRAIN: ${hex.terrain || "unknown"}`,
-    `LANDMARK: ${hex.landmark || "none"}`,
-    `ENCOUNTER: ${encText}`,
-  ].join("\n");
+  const grid = document.createElement("div");
+  grid.className = "inspector-grid";
+  const rows = [
+    ["HEX", hex.label],
+    ["STATE", hex.state],
+    ["TERRAIN", terrain],
+    ["LANDMARK", landmark],
+    ["ENCOUNTER", encText],
+  ];
+  for (const [label, value] of rows) {
+    const row = document.createElement("div");
+    row.className = "inspector-row";
+    const keyEl = document.createElement("span");
+    keyEl.className = "inspector-key";
+    keyEl.textContent = label;
+    const valEl = document.createElement("span");
+    valEl.className = "inspector-value";
+    valEl.textContent = value;
+    row.append(keyEl, valEl);
+    grid.append(row);
+  }
+
+  const notes = document.createElement("div");
+  notes.className = "notes-block";
+  const notesLabel = document.createElement("div");
+  notesLabel.className = "notes-label";
+  notesLabel.textContent = "NOTES (MARKDOWN)";
+  const input = document.createElement("textarea");
+  input.className = "notes-input";
+  input.rows = 4;
+  input.spellcheck = false;
+  input.placeholder = "Freeform notes for this hex...";
+  input.value = state.noteDraftKey === key ? state.noteDraft : hex.notes || "";
+  input.addEventListener("input", () => {
+    state.noteDraftKey = key;
+    state.noteDraft = input.value;
+  });
+  const actions = document.createElement("div");
+  actions.className = "notes-actions";
+  const save = document.createElement("button");
+  save.type = "button";
+  save.textContent = "SAVE NOTE";
+  save.addEventListener("click", () => handleSaveNote(hex.q, hex.r, input.value));
+  actions.append(save);
+  notes.append(notesLabel, input, actions);
+
+  box.replaceChildren(grid, notes);
 }
 
 function renderLog() {
@@ -379,7 +530,20 @@ function renderLog() {
     ...state.logs.map((line) => {
       const entry = document.createElement("div");
       entry.className = "log-line";
-      entry.textContent = line;
+
+      const time = document.createElement("span");
+      time.className = "log-time";
+      time.textContent = `[${line.ts}] `;
+
+      const tag = document.createElement("span");
+      tag.className = `log-tag log-tag-${String(line.tag).toLowerCase()}`;
+      tag.textContent = `[${line.tag}] `;
+
+      const message = document.createElement("span");
+      message.className = "log-message";
+      message.textContent = line.message;
+
+      entry.append(time, tag, message);
       return entry;
     })
   );
@@ -401,6 +565,7 @@ function bindEvents() {
   document.getElementById("btn-watch-check").addEventListener("click", handleWatchCheck);
   document.getElementById("btn-reveal-hex").addEventListener("click", handleRevealHex);
   document.getElementById("btn-move-party").addEventListener("click", handleMoveParty);
+  document.getElementById("btn-reset-board").addEventListener("click", handleResetBoard);
   document.getElementById("btn-spoiler-mask").addEventListener("click", handleToggleSpoiler);
   document.getElementById("btn-adopt-cartridge").addEventListener("click", handleAdoptCartridge);
   document.getElementById("btn-new-campaign").addEventListener("click", handleNewCampaign);

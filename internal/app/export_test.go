@@ -240,3 +240,72 @@ func checkGolden(t *testing.T, path, got string) {
 		t.Errorf("golden mismatch for %s\n--- got ---\n%s\n--- want ---\n%s", path, got, string(want))
 	}
 }
+
+func TestRenderStructuredDetails(t *testing.T) {
+	cases := []struct {
+		name   string
+		entry  repo.SessionLog
+		want   []string
+		reject []string
+	}{
+		{
+			name: "hex note",
+			entry: repo.SessionLog{
+				EntryType:   repo.EntryTypeNote,
+				DetailsJSON: mustJSON(t, hexNoteDetails{Q: 1, R: 2, Notes: "## Cache\n\n- rope"}),
+			},
+			want: []string{"- Hex: 04.05", "## Cache", "- rope"},
+		},
+		{
+			name: "cleared note",
+			entry: repo.SessionLog{
+				EntryType:   repo.EntryTypeNote,
+				DetailsJSON: mustJSON(t, hexNoteDetails{Q: 1, R: 2}),
+			},
+			want: []string{"- Hex: 04.05", "Notes cleared"},
+		},
+		{
+			name: "clock adjust",
+			entry: repo.SessionLog{
+				EntryType:   repo.EntryTypeClock,
+				DetailsJSON: mustJSON(t, clockAdjustDetails{Name: "Torches", From: 1, To: 2, Max: 6}),
+			},
+			want: []string{"Clock: Torches [1/6] -> [2/6]"},
+		},
+		{
+			name: "rumour resolve",
+			entry: repo.SessionLog{
+				EntryType:   repo.EntryTypeNote,
+				DetailsJSON: mustJSON(t, rumourResolveDetails{Title: "Missing courier", TargetQ: 1, TargetR: 2}),
+			},
+			want: []string{"Rumour: Missing courier", "Target: 04.05", "Status: resolved"},
+		},
+		{
+			name: "stocked hex",
+			entry: repo.SessionLog{
+				EntryType:   repo.EntryTypeNote,
+				DetailsJSON: mustJSON(t, hexActionDetails{Q: 1, R: 0, Terrain: "Fen", Landmark: "Barrow", Encounter: "A grue"}),
+			},
+			want: []string{"Terrain: Fen", "Landmark: Barrow", "Encounter: A grue"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := renderDetails(tc.entry)
+			for _, want := range tc.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("renderDetails missing %q in:\n%s", want, got)
+				}
+			}
+			for _, reject := range tc.reject {
+				if strings.Contains(got, reject) {
+					t.Errorf("renderDetails unexpectedly contains %q in:\n%s", reject, got)
+				}
+			}
+			if strings.Contains(got, "```json") {
+				t.Errorf("renderDetails fell back to raw JSON:\n%s", got)
+			}
+		})
+	}
+}

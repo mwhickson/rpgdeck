@@ -2,15 +2,16 @@
 
 > Living roadmap and decision log. Task-level state lives in `issues/`; this document explains the sequence, boundaries, and cross-cutting risks.
 
-## Status snapshot (2026-12-06)
+## Status snapshot (2026-12-08)
 
-- **Build and workflow:** `make check`, CI, Go-side frontend contract tests, fuzz seeds, build metadata, and local-only version display are in place.
-- **Engine primitives:** dice expressions (including `NdS<=T`), cartridge-driven oracle checks and encounter chances, axial hex math, cartridge parsing, weighted tables, and recursive table expansion exist.
+- **Build and workflow:** `make check`, CI, Go-side frontend contract tests, fuzz seeds, build metadata, local-only version display, and an optional headless browser smoke test are in place.
+- **Engine primitives:** dice expressions (including `NdS<=T`), cartridge-driven oracle checks and encounter chances, axial hex math, cartridge parsing, weighted tables with optional per-entry colours, and recursive table expansion exist.
 - **Persistence:** versioned migrations, an `internal/repo` CRUD layer, cartridge identity hashing, and a durable campaign lifecycle exist. `main` opens a real SQLite file, and the frontend hydrates from a Go snapshot.
 - **Exploration:** adjacent movement, a three-watch day, watch/day rollover, supply/faction clock ticks, cartridge watch encounters, server-side stocking/reveal, and backend spoiler masking are implemented transactionally. The ten-move integration test and forced-rollback test pass.
 - **Export:** the session log exports as deterministic Markdown from Go (`ExportMarkdown`), with a player-safe variant (`ExportPlayerMarkdown`) that strips hidden encounter text and structured details. `EXPORT MD` writes `session_<campaign>_<timestamp>.md` under `<data-dir>/exports/`. Golden tests cover ordering, type rendering, and escaping.
-- **UI:** the three-pane shell, responsive tabs, SVG board, and session log render from backend state. Cartridge mismatches show an explicit continue/new-campaign choice.
-- **Next milestone:** run the v0.1 solo playtest and address any fixes it surfaces.
+- **UI:** the three-pane shell, responsive tabs, SVG board with terrain colours, structured inspector, Markdown hex notes, manual clock controls, rumour resolution, board reset, and a structured session log render from backend state. Cartridge mismatches show an explicit continue/new-campaign choice.
+- **Playtest fixes:** the first solo playtest notes (`/home/matthew/Documents/rpgdeck-notes.md`) drove `ISSUE-0010`: oracle dropdown contrast, scrollbars and resize behaviour, tile colours, hex notes, structured detail rendering, manual clocks/rumours, board reset, and a spoiler leak in the session log.
+- **Next milestone:** human re-check of the fixed build, then tag `v0.1.0` if it passes. Feature-sized asks are queued in `ISSUE-0011` through `ISSUE-0016`.
 
 ## Non-negotiable constraints
 
@@ -176,12 +177,15 @@ See `docs/RELEASING.md` for the exact workflow.
 | 2026-12-05 | Build metadata is local-only; no update checks or remote version endpoints. |
 | 2026-12-05 | `make release` works without a manual tag; semantic version tags are optional. |
 | 2026-12-05 | Schema additions (`rumours`, cartridge version/hash, indexes, migrations) are approved. |
+| 2026-12-08 | `RESET BOARD` re-rolls the board from the loaded cartridge, preserves notes/rumours/log, and re-pins the campaign. Reloading an edited cartridge from disk is a separate follow-up (`ISSUE-0016`). |
+| 2026-12-08 | Terrain colours are optional cartridge entry metadata (`color = "#rrggbb"`), persisted on the hex, and rendered only after reveal. |
+| 2026-12-08 | While spoilers are masked, strip the `; encounter:` tail from log summaries server-side; structured details remain available to the full export. |
 
 ## Specification reconciliation
 
 - The specification's Stage 2 `tsc --noEmit` gate is replaced for now by Go frontend contract tests. Update the specification when the frontend test strategy changes.
 - The specification refers to `internal/repo`; `internal/db` currently means connection and schema only. The repository layer will use `internal/repo`.
-- The current schema omits the `rumours` table described in the specification. Slice 1 adds it.
+- The `rumours` table and `hexes.color` column now exist; the specification schema diagram is updated to match.
 - The specification lists `internal/engine`; the current code is split across `internal/dice`, `internal/hex`, and `internal/cartridge`.
 
 ## Near-term order
@@ -195,3 +199,6 @@ See `docs/RELEASING.md` for the exact workflow.
 7. [ISSUE-0007](../issues/0007-markdown-session-export.md): Markdown export. (done)
 8. [ISSUE-0008](../issues/0008-release-workflow.md): release workflow and packaging. (done)
 9. [ISSUE-0009](../issues/0009-browser-smoke-tests.md): optional browser smoke tests. (done)
+10. [ISSUE-0010](../issues/0010-v0.1-playtest-fixes.md): v0.1 playtest fixes. (done)
+11. Human re-check of the fixed build, then the final `v0.1.0` tag.
+12. Post-v0.1 slices, in rough order: [ISSUE-0011](../issues/0011-persistent-points-of-interest.md), [ISSUE-0016](../issues/0016-cartridge-reload-from-disk.md), [ISSUE-0012](../issues/0012-dice-grammar-expansion.md), [ISSUE-0013](../issues/0013-weather-hex-element.md), [ISSUE-0014](../issues/0014-theming-and-board-pins.md), [ISSUE-0015](../issues/0015-cartridge-editor.md).

@@ -32,6 +32,10 @@
   - **Context:** Markdown export goldens cover the whole log, and entries are written with wall-clock timestamps during gameplay.
   - **Occurred:** `2026-12-07T04:13:26Z`
 
+- **Add Columns with a New Migration:** Never edit an applied migration or the base schema to add persisted fields; ship a new numbered migration and extend the upgrade test to touch the new column.
+  - **Context:** Existing playtest databases already have a `user_version`; only a later migration will add `hexes.color` to them.
+  - **Occurred:** `2026-12-08T16:20:00Z`
+
 ## Rules Engine & Dice (`internal/engine`)
 - **Guard Recursive Table Lookups:** Enforce a hard maximum recursion depth (e.g., `maxDepth = 10`) when resolving `{table:name}` tokens in TOML cartridges so malformed or circular user tables fail gracefully with an error instead of overflowing the stack.
   - **Context:** User-authored TOML cartridges can reference sub-tables arbitrarily.
@@ -45,6 +49,14 @@
 - **Pointer Receivers & JSON-Safe Structs:** Ensure all Wails-bound service methods return explicit structs or primitive types with exported fields and JSON tags; never return raw `sql.NullString` or unexported fields across the JS bridge.
   - **Context:** Wails codegen silently omits unexported fields or produces awkward TypeScript bindings for `database/sql` nullable wrappers.
   - **Occurred:** `2026-12-05T15:30:00Z`
+
+- **Mask Secrets in Every Snapshot Surface:** When spoilers are masked, scrub hidden text from log summaries and payload fields in Go before returning the snapshot; do not rely on the frontend to hide a secret it already received.
+  - **Context:** Move summaries appended `; encounter: ...` and the session log rendered that tail even while the inspector masked the same encounter.
+  - **Occurred:** `2026-12-08T16:20:00Z`
+
+- **Keep Structured Details for Export:** Mask summary text but preserve `details_json` in the solo snapshot; the Markdown export renders encounters from structured details, so discarding them breaks the GM record.
+  - **Context:** An initial leak fix blanked `details_json`, which made the full export silently drop encounter text.
+  - **Occurred:** `2026-12-08T16:20:00Z`
 
 ## Frontend Layout & SVG (`frontend/src`)
 - **Zero Mobile Bloat / 1px Grid Discipline:** Never use rounded card shadows, large padding, or oversized touch buttons. Maintain 1px structural borders and monospace readouts down to `< 768px` viewports.

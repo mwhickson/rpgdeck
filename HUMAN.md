@@ -2,6 +2,18 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-08 — v0.1 Playtest Fixes
+* **Input:** Reviewed `/home/matthew/Documents/rpgdeck-notes.md` and the playtest campaign database. Confirmed the campaign was on day 5/watch 1 with 37 hexes, `torches` 6/6, and `wardens` 6/6.
+* **Spoiler leak:** Move/watch summaries append `; encounter:` text and the session log rendered it while spoilers were masked. `snapshot` now scrubs summaries in Go; structured details stay intact for the full Markdown export.
+* **Board reset:** Added `ResetBoard()` and a two-click `RESET BOARD` control. It re-rolls the loaded cartridge, re-pins identity, returns the party to `(0,0)`, resets day/watch and seed clocks, and preserves notes, rumours, and the log. Reloading an edited cartridge from disk is separate (`ISSUE-0016`).
+* **Colour and detail rendering:** Cartridge entries accept optional `color = "#rgb"`/`"#rrggbb"`, stored in a new `hexes.color` migration and applied to revealed tiles. The inspector now uses labelled rows; the export renders structured note/clock/rumour/hex details instead of raw JSON.
+* **Hex notes:** Added a Markdown notes editor, `SaveHexNote()` persistence with a 16 KiB cap, board-bounds validation, and save/clear log entries.
+* **Clocks and rumours:** Clocks have `-`/`+` controls (`AdjustClock`, clamped, logged); rumours have `RESOLVE` (`ResolveRumour`, idempotent, logged).
+* **UI polish:** Oracle options and native controls use `color-scheme: dark`; scrollbars are thin, visible, and stable-gutter; the session log is always scrollable; log lines use coloured type tags.
+* **Verification:** `make check` passes. `make test-browser` passes all 22 checks, including colour, clock, note, and reset flows. The new migration applied cleanly to a copy of the playtest database (campaign preserved, `hexes.color` present).
+* **Issues:** `ISSUE-0010` is done. Deferred feature slices are `ISSUE-0011` (persistent POIs), `0012` (dice grammar), `0013` (weather), `0014` (theming/pins), `0015` (cartridge editor), and `0016` (reload cartridge from disk).
+* **Human gate:** Re-run `docs/PLAYTEST_v0.1.md` against the fixed build. If it passes, tag the final `v0.1.0`.
+
 ## 2026-12-08 — Optional Browser Smoke Test
 * **Target:** `make test-browser` runs a new Go test (`cmd/rpgdeck/browser_smoke_test.go`) that serves the real embedded frontend with a stubbed `window.go.app.Service` and drives a headless Chromium-based browser.
 * **Coverage:** The smoke driver verifies topbar hydration, clock/rumour/oracle lists, the 37-hex SVG board and party marker, stored-log ordering, and a real `ROLL` click that appends a formatted log entry. Page errors and unhandled rejections fail the run.

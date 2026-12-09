@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0d1015;
   --panel: #141922;
   --panel-alt: #0f131a;
@@ -13,6 +14,26 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #33415a var(--panel-alt);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--panel-alt);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #33415a;
+  border: 2px solid var(--panel-alt);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #43536f;
 }
 
 html,
@@ -92,8 +113,13 @@ body,
 
 .workspace {
   display: grid;
-  grid-template-columns: 250px 1fr 290px;
+  grid-template-columns: 250px minmax(0, 1fr) 290px;
   min-height: 0;
+  min-width: 0;
+}
+
+.workspace > * {
+  min-width: 0;
 }
 
 .col-left,
@@ -122,6 +148,7 @@ body,
   border-bottom: 1px solid var(--border);
   overflow: auto;
   min-height: 0;
+  scrollbar-gutter: stable;
 }
 
 .pane:last-child {
@@ -161,6 +188,12 @@ select {
   border: 1px solid var(--border);
   border-radius: 0;
   padding: 4px 7px;
+  color-scheme: dark;
+}
+
+option {
+  color: var(--text);
+  background: var(--panel);
 }
 
 button {
@@ -209,8 +242,46 @@ button[aria-pressed="true"] {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
   padding: 4px 0;
   border-bottom: 1px solid var(--border);
+}
+
+.clock-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clock-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.clock-btn {
+  padding: 1px 5px;
+  line-height: 1.1;
+}
+
+.clock-value {
+  color: var(--muted);
+}
+
+.rumour-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rumour-text {
+  min-width: 0;
+}
+
+.inline-btn {
+  padding: 1px 5px;
+  white-space: nowrap;
 }
 
 .hex-wrap {
@@ -259,15 +330,65 @@ button[aria-pressed="true"] {
   text-anchor: middle;
 }
 
+.log-pane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
 .log-stream {
-  height: calc(100% - 24px);
-  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow-y: scroll;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
   font-size: 11px;
 }
 
 .log-line {
+  display: flex;
+  align-items: baseline;
   padding: 2px 0;
   border-bottom: 1px solid rgba(39, 48, 64, 0.45);
+}
+
+.log-time {
+  color: var(--muted);
+}
+
+.log-tag {
+  color: var(--accent);
+}
+
+.log-tag-move {
+  color: var(--party);
+}
+
+.log-tag-roll {
+  color: #9ccf8f;
+}
+
+.log-tag-oracle {
+  color: #c9a7ff;
+}
+
+.log-tag-clock {
+  color: #7fd1d8;
+}
+
+.log-tag-err {
+  color: #ff7b72;
+}
+
+.log-tag-file {
+  color: #7ee787;
+}
+
+.log-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .inspector-box {
@@ -275,12 +396,63 @@ button[aria-pressed="true"] {
   background: var(--panel-alt);
   padding: 6px;
   min-height: 68px;
-  white-space: pre-wrap;
+  white-space: normal;
+}
+
+.inspector-grid {
+  display: grid;
+  gap: 2px;
+}
+
+.inspector-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(39, 48, 64, 0.45);
+}
+
+.inspector-key {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+
+.inspector-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notes-block {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.notes-label {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+
+.notes-input {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.notes-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
 }
 
 .export-output {
-  margin: 8px 0 0;
-  max-height: 45%;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
   overflow: auto;
   border: 1px solid var(--border);
   background: var(--panel-alt);
@@ -292,6 +464,12 @@ button[aria-pressed="true"] {
 
 .mobile-tabs {
   display: none;
+}
+
+@media (max-width: 1100px) {
+  .workspace {
+    grid-template-columns: 210px minmax(0, 1fr) 260px;
+  }
 }
 
 @media (max-width: 767px) {
@@ -335,7 +513,7 @@ button[aria-pressed="true"] {
   }
 
   .col-center.mobile-active.log-only .log-pane {
-    display: block;
+    display: flex;
     height: 75vh;
   }
 

@@ -20,6 +20,7 @@ const (
 	boardRadius         = 3
 	watchesPerDay       = 3
 	recentLogLimit      = 200
+	maxHexNoteBytes     = 16 * 1024
 )
 
 // ErrNoCampaign is returned when state is requested before a campaign exists.
@@ -95,6 +96,14 @@ func (s *Service) snapshot(ctx context.Context, r *repo.Repo, playerSafe bool) (
 	}
 
 	mask := s.spoilerMask
+	if mask {
+		// The solo log must not spill hidden encounter text while spoilers are
+		// masked. Structured details stay intact for export and future detail
+		// views; the browser only renders the masked summary.
+		for i := range log {
+			log[i].Summary = visibleSummary(log[i].Summary)
+		}
+	}
 	if playerSafe {
 		mask = true
 		for i := range hexes {
@@ -228,6 +237,59 @@ func (s *Service) RevealHex(q, r int) (StateSnapshot, error) {
 			DetailsJSON: string(details),
 		}
 		_, err = tx.AppendLog(ctx, entry)
+		return err
+	})
+	if err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
+}
+
+// SaveHexNote stores freeform Markdown notes on a hex and records the edit in
+// the session log. Empty notes clear the field but still leave an audit entry.
+func (s *Service) SaveHexNote(q, r int, notes string) (StateSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(notes) > maxHexNoteBytes {
+		return StateSnapshot{}, fmt.Errorf("hex notes exceed %d bytes", maxHexNoteBytes)
+	}
+	if hex.Distance(hex.Coord{}, hex.Coord{Q: q, R: r}) > boardRadius {
+		return StateSnapshot{}, fmt.Errorf("hex %s is outside the board", hexLabel(q, r))
+	}
+
+	ctx := context.Background()
+	rp := repo.New(s.db)
+
+	err := rp.WithTx(ctx, func(tx *repo.Tx) error {
+		campaign, err := currentCampaign(ctx, tx)
+		if err != nil {
+			return err
+		}
+		cell, err := getOrCreateHex(ctx, tx, campaign.ID, q, r)
+		if err != nil {
+			return err
+		}
+		cell.Notes = notes
+		if err := tx.UpsertHex(ctx, cell); err != nil {
+			return err
+		}
+
+		summary := fmt.Sprintf("Updated notes for hex %s", hexLabel(q, r))
+		if strings.TrimSpace(notes) == "" {
+			summary = fmt.Sprintf("Cleared notes for hex %s", hexLabel(q, r))
+		}
+		details, err := json.Marshal(hexNoteDetails{Q: q, R: r, Notes: notes})
+		if err != nil {
+			return err
+		}
+		_, err = tx.AppendLog(ctx, repo.SessionLog{
+			CampaignID:  campaign.ID,
+			Timestamp:   nowUTC(),
+			EntryType:   repo.EntryTypeNote,
+			Summary:     summary,
+			DetailsJSON: string(details),
+		})
 		return err
 	})
 	if err != nil {
@@ -430,6 +492,135 @@ func (s *Service) LogEvent(entryType, summary string) (repo.SessionLog, error) {
 	return entry, nil
 }
 
+// AdjustClock nudges a clock by delta, clamps it to [0, max], and records the
+// change in the session log. It is the manual override for automatic ticks.
+func (s *Service) AdjustClock(id string, delta int) (StateSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return StateSnapshot{}, errors.New("clock id must not be empty")
+	}
+	if delta == 0 {
+		return StateSnapshot{}, errors.New("clock delta must not be zero")
+	}
+
+	ctx := context.Background()
+	rp := repo.New(s.db)
+
+	err := rp.WithTx(ctx, func(tx *repo.Tx) error {
+		campaign, err := currentCampaign(ctx, tx)
+		if err != nil {
+			return err
+		}
+		clock, err := tx.GetClock(ctx, id)
+		if err != nil {
+			return err
+		}
+		if clock.CampaignID != campaign.ID {
+			return fmt.Errorf("clock %q does not belong to the active campaign", id)
+		}
+
+		from := clock.Current
+		to := from + delta
+		if to < 0 {
+			to = 0
+		}
+		if to > clock.Max {
+			to = clock.Max
+		}
+		if to == from {
+			return nil
+		}
+		clock.Current = to
+		if err := tx.UpsertClock(ctx, clock); err != nil {
+			return err
+		}
+
+		details, err := json.Marshal(clockAdjustDetails{
+			ClockID: clock.ID,
+			Name:    clock.Name,
+			From:    from,
+			To:      to,
+			Max:     clock.Max,
+		})
+		if err != nil {
+			return err
+		}
+		_, err = tx.AppendLog(ctx, repo.SessionLog{
+			CampaignID:  campaign.ID,
+			Timestamp:   nowUTC(),
+			EntryType:   repo.EntryTypeClock,
+			Summary:     fmt.Sprintf("Clock %q: %d/%d -> %d/%d", clock.Name, from, clock.Max, to, clock.Max),
+			DetailsJSON: string(details),
+		})
+		return err
+	})
+	if err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
+}
+
+// ResolveRumour marks an active lead resolved so it drops out of the active
+// list. Re-resolving an already resolved rumour is a no-op.
+func (s *Service) ResolveRumour(id string) (StateSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return StateSnapshot{}, errors.New("rumour id must not be empty")
+	}
+
+	ctx := context.Background()
+	rp := repo.New(s.db)
+
+	err := rp.WithTx(ctx, func(tx *repo.Tx) error {
+		campaign, err := currentCampaign(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rumour, err := tx.GetRumour(ctx, id)
+		if err != nil {
+			return err
+		}
+		if rumour.CampaignID != campaign.ID {
+			return fmt.Errorf("rumour %q does not belong to the active campaign", id)
+		}
+		if rumour.Status == repo.RumourStatusResolved {
+			return nil
+		}
+		rumour.Status = repo.RumourStatusResolved
+		if err := tx.UpsertRumour(ctx, rumour); err != nil {
+			return err
+		}
+
+		details, err := json.Marshal(rumourResolveDetails{
+			RumourID: rumour.ID,
+			Title:    rumour.Title,
+			TargetQ:  rumour.TargetQ,
+			TargetR:  rumour.TargetR,
+		})
+		if err != nil {
+			return err
+		}
+		_, err = tx.AppendLog(ctx, repo.SessionLog{
+			CampaignID:  campaign.ID,
+			Timestamp:   nowUTC(),
+			EntryType:   repo.EntryTypeNote,
+			Summary:     fmt.Sprintf("Resolved rumour %q (%s)", rumour.Title, hexLabel(rumour.TargetQ, rumour.TargetR)),
+			DetailsJSON: string(details),
+		})
+		return err
+	})
+	if err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
+}
+
 // ClearLog removes every stored log entry for the active campaign.
 func (s *Service) ClearLog() error {
 	s.mu.Lock()
@@ -507,6 +698,86 @@ func (s *Service) StartNewCampaign() (repo.Campaign, error) {
 	return created, err
 }
 
+// ResetBoard re-rolls the exploration board from the active cartridge without
+// deleting the session log, user notes, or rumours. It re-pins the campaign to
+// the active cartridge, moves the party to the start hex, resets the world
+// clock, and restores the seed clocks. Notes are deliberately preserved.
+func (s *Service) ResetBoard() (StateSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	ctx := context.Background()
+	rp := repo.New(s.db)
+
+	err := rp.WithTx(ctx, func(tx *repo.Tx) error {
+		campaign, err := currentCampaign(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		hexes, err := tx.ListHexes(ctx, campaign.ID)
+		if err != nil {
+			return err
+		}
+		for _, cell := range hexes {
+			cell.State = repo.HexStateFogged
+			cell.Terrain = ""
+			cell.Color = ""
+			cell.Landmark = ""
+			cell.EncounterGM = ""
+			cell.EncounterRevealed = false
+			if err := tx.UpsertHex(ctx, cell); err != nil {
+				return err
+			}
+		}
+
+		for _, clock := range defaultClocks(campaign.ID) {
+			if err := tx.UpsertClock(ctx, clock); err != nil {
+				return err
+			}
+		}
+
+		start := repo.Hex{
+			CampaignID:        campaign.ID,
+			Q:                 0,
+			R:                 0,
+			State:             repo.HexStateRevealed,
+			EncounterRevealed: true,
+		}
+		if err := s.stockTerrainAndLandmark(&start); err != nil {
+			return err
+		}
+		if err := tx.UpsertHex(ctx, start); err != nil {
+			return err
+		}
+
+		identity := s.cartridge.Identity()
+		campaign.ActiveCartridge = identity.ID
+		campaign.CartridgeVersion = identity.Version
+		campaign.CartridgeHash = identity.Hash
+		campaign.PartyQ = 0
+		campaign.PartyR = 0
+		campaign.WorldDay = 1
+		campaign.WorldWatch = 1
+
+		if _, err := tx.AppendLog(ctx, repo.SessionLog{
+			CampaignID: campaign.ID,
+			Timestamp:  nowUTC(),
+			EntryType:  repo.EntryTypeNote,
+			Summary:    fmt.Sprintf("Reset board for %s %s; notes retained", identity.ID, identity.Version),
+		}); err != nil {
+			return err
+		}
+
+		// Campaign write last so a failure rolls back the board and log writes.
+		return tx.UpdateCampaign(ctx, campaign)
+	})
+	if err != nil {
+		return StateSnapshot{}, err
+	}
+	return s.snapshot(ctx, rp, false)
+}
+
 func (s *Service) ensureCampaign(ctx context.Context, r *repo.Repo) (repo.Campaign, error) {
 	list, err := r.ListCampaigns(ctx)
 	if err != nil {
@@ -555,6 +826,7 @@ func (s *Service) seedCampaign(ctx context.Context, tx *repo.Tx) (repo.Campaign,
 			if q == campaign.PartyQ && r == campaign.PartyR {
 				cell.State = repo.HexStateRevealed
 				cell.Terrain = "Open Plains"
+				cell.Color = "#33503a"
 				cell.Landmark = "Weathered Waystone"
 				cell.EncounterRevealed = true
 			}
@@ -564,50 +836,14 @@ func (s *Service) seedCampaign(ctx context.Context, tx *repo.Tx) (repo.Campaign,
 		}
 	}
 
-	clocks := []repo.Clock{
-		{
-			ID:            "torches",
-			CampaignID:    campaign.ID,
-			Name:          "Torches / Rations",
-			Category:      repo.ClockCategorySupply,
-			Current:       1,
-			Max:           6,
-			PlayerVisible: true,
-		},
-		{
-			ID:            "wardens",
-			CampaignID:    campaign.ID,
-			Name:          "Warden Patrols",
-			Category:      repo.ClockCategoryFaction,
-			Current:       2,
-			Max:           6,
-			PlayerVisible: true,
-		},
-	}
+	clocks := defaultClocks(campaign.ID)
 	for _, c := range clocks {
 		if err := tx.UpsertClock(ctx, c); err != nil {
 			return repo.Campaign{}, err
 		}
 	}
 
-	rumours := []repo.Rumour{
-		{
-			ID:         "rumour-1",
-			CampaignID: campaign.ID,
-			TargetQ:    0,
-			TargetR:    -2,
-			Title:      "Smoke rising past Timberland ridge",
-			Status:     repo.RumourStatusActive,
-		},
-		{
-			ID:         "rumour-2",
-			CampaignID: campaign.ID,
-			TargetQ:    2,
-			TargetR:    0,
-			Title:      "Missing courier near old ferry",
-			Status:     repo.RumourStatusActive,
-		},
-	}
+	rumours := defaultRumours(campaign.ID)
 	for _, rumour := range rumours {
 		if err := tx.UpsertRumour(ctx, rumour); err != nil {
 			return repo.Campaign{}, err
@@ -624,6 +860,50 @@ func (s *Service) seedCampaign(ctx context.Context, tx *repo.Tx) (repo.Campaign,
 	}
 
 	return campaign, nil
+}
+
+func defaultClocks(campaignID string) []repo.Clock {
+	return []repo.Clock{
+		{
+			ID:            "torches",
+			CampaignID:    campaignID,
+			Name:          "Torches / Rations",
+			Category:      repo.ClockCategorySupply,
+			Current:       1,
+			Max:           6,
+			PlayerVisible: true,
+		},
+		{
+			ID:            "wardens",
+			CampaignID:    campaignID,
+			Name:          "Warden Patrols",
+			Category:      repo.ClockCategoryFaction,
+			Current:       2,
+			Max:           6,
+			PlayerVisible: true,
+		},
+	}
+}
+
+func defaultRumours(campaignID string) []repo.Rumour {
+	return []repo.Rumour{
+		{
+			ID:         "rumour-1",
+			CampaignID: campaignID,
+			TargetQ:    0,
+			TargetR:    -2,
+			Title:      "Smoke rising past Timberland ridge",
+			Status:     repo.RumourStatusActive,
+		},
+		{
+			ID:         "rumour-2",
+			CampaignID: campaignID,
+			TargetQ:    2,
+			TargetR:    0,
+			Title:      "Missing courier near old ferry",
+			Status:     repo.RumourStatusActive,
+		},
+	}
 }
 
 type campaignLister interface {
@@ -668,9 +948,12 @@ func getOrCreateHex(ctx context.Context, tx *repo.Tx, campaignID string, q, r in
 func (s *Service) stockTerrainAndLandmark(h *repo.Hex) error {
 	var err error
 	if h.Terrain == "" {
-		if h.Terrain, err = s.cartridge.RollTable(s.rng, "terrain"); err != nil {
-			return fmt.Errorf("roll terrain: %w", err)
+		entry, rollErr := s.cartridge.RollEntry(s.rng, "terrain")
+		if rollErr != nil {
+			return fmt.Errorf("roll terrain: %w", rollErr)
 		}
+		h.Terrain = entry.Value
+		h.Color = entry.Color
 	}
 	if h.Landmark == "" {
 		if h.Landmark, err = s.cartridge.RollTable(s.rng, "landmark"); err != nil {
@@ -715,10 +998,32 @@ func tickClocks(ctx context.Context, tx *repo.Tx, campaignID string, dayRollover
 	return nil
 }
 
+type hexNoteDetails struct {
+	Q     int    `json:"q"`
+	R     int    `json:"r"`
+	Notes string `json:"notes"`
+}
+
+type clockAdjustDetails struct {
+	ClockID string `json:"clockId"`
+	Name    string `json:"name"`
+	From    int    `json:"from"`
+	To      int    `json:"to"`
+	Max     int    `json:"max"`
+}
+
+type rumourResolveDetails struct {
+	RumourID string `json:"rumourId"`
+	Title    string `json:"title"`
+	TargetQ  int    `json:"targetQ"`
+	TargetR  int    `json:"targetR"`
+}
+
 type hexActionDetails struct {
 	Q         int    `json:"q"`
 	R         int    `json:"r"`
 	Terrain   string `json:"terrain"`
+	Color     string `json:"color,omitempty"`
 	Landmark  string `json:"landmark"`
 	Encounter string `json:"encounter,omitempty"`
 }
@@ -728,13 +1033,20 @@ func hexDetails(h repo.Hex) hexActionDetails {
 		Q:         h.Q,
 		R:         h.R,
 		Terrain:   h.Terrain,
+		Color:     h.Color,
 		Landmark:  h.Landmark,
 		Encounter: h.EncounterGM,
 	}
 }
 
+// playerSafeHex removes every generated or private field from a hex that has
+// not been revealed. Terrain and map colour are secrets too; leaking them would
+// let a player read the board before scouting it.
 func playerSafeHex(h repo.Hex) repo.Hex {
 	if h.State != repo.HexStateRevealed && !h.EncounterRevealed {
+		h.Terrain = ""
+		h.Color = ""
+		h.Landmark = ""
 		h.EncounterGM = ""
 		h.Notes = ""
 	}

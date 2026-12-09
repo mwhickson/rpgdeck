@@ -40,6 +40,7 @@ type Hex struct {
 	R                 int    `json:"r"`
 	State             string `json:"state"`
 	Terrain           string `json:"terrain"`
+	Color             string `json:"color"`
 	Landmark          string `json:"landmark"`
 	EncounterGM       string `json:"encounterGm"`
 	EncounterRevealed bool   `json:"encounterRevealed"`
