@@ -11,7 +11,8 @@
 - **Export:** the session log exports as deterministic Markdown from Go (`ExportMarkdown`), with a player-safe variant (`ExportPlayerMarkdown`) that strips hidden encounter text and structured details. `EXPORT MD` writes `session_<campaign>_<timestamp>.md` under `<data-dir>/exports/`. Golden tests cover ordering, type rendering, and escaping.
 - **UI:** the three-pane shell, responsive tabs, SVG board with terrain colours, structured inspector, Markdown hex notes, manual clock controls, rumour resolution, board reset, and a structured session log render from backend state. Cartridge mismatches show an explicit continue/new-campaign choice.
 - **Playtest fixes:** the first solo playtest notes (`/home/matthew/Documents/rpgdeck-notes.md`) drove `ISSUE-0010`: oracle dropdown contrast, scrollbars and resize behaviour, tile colours, hex notes, structured detail rendering, manual clocks/rumours, board reset, and a spoiler leak in the session log.
-- **Next milestone:** human re-check of the fixed build, then tag `v0.1.0` if it passes. Feature-sized asks are queued in `ISSUE-0011` through `ISSUE-0016`.
+- **v0.1.0:** Signed off after the `rc.2` re-check and published. The solo loop is feature-complete for v0.1: exploration, clocks, rumours, notes, oracle/dice, spoiler masking, reset, and Markdown export all work end to end.
+- **Next milestone:** post-v0.1 refinement of creative-play support. Feature-sized asks are queued in `ISSUE-0011` through `ISSUE-0016`.
 
 ## Non-negotiable constraints
 
@@ -200,5 +201,5 @@ See `docs/RELEASING.md` for the exact workflow.
 8. [ISSUE-0008](../issues/0008-release-workflow.md): release workflow and packaging. (done)
 9. [ISSUE-0009](../issues/0009-browser-smoke-tests.md): optional browser smoke tests. (done)
 10. [ISSUE-0010](../issues/0010-v0.1-playtest-fixes.md): v0.1 playtest fixes. (done)
-11. Human re-check of the fixed build, then the final `v0.1.0` tag.
+11. Human re-check of `rc.2`, then the final `v0.1.0` tag. (done)
 12. Post-v0.1 slices, in rough order: [ISSUE-0011](../issues/0011-persistent-points-of-interest.md), [ISSUE-0016](../issues/0016-cartridge-reload-from-disk.md), [ISSUE-0012](../issues/0012-dice-grammar-expansion.md), [ISSUE-0013](../issues/0013-weather-hex-element.md), [ISSUE-0014](../issues/0014-theming-and-board-pins.md), [ISSUE-0015](../issues/0015-cartridge-editor.md).

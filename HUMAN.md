@@ -2,6 +2,12 @@
 
 > Concise checkpoint summaries written by agents for non-invasive human review.
 
+## 2026-12-09 — v0.1.0 Signed Off
+* **Human re-check:** Loaded the previous campaign and cleared it successfully on `rc.2`. Confirmed that reset means "re-roll the loaded cartridge".
+* **Playtest verdict:** Passed. The human reported that spending resources, taking notes, and resolving questions made a large usability difference. A sample session involved sharing a meal with two raiders (spending two rations), using the oracle to check for the lost courier, explaining the courier's absence through forest beasts, spending another ration for his lost provisions, and resolving the rumour.
+* **Scope:** The remaining asks are refinements of creative-play support, not v0.1 blockers. They stay in `ISSUE-0011` through `ISSUE-0016`.
+* **Release:** Tagged and published the final `v0.1.0` from `main`; the release workflow produces the same Linux/Windows binaries plus checksums as the rc.2 build.
+
 ## 2026-12-08 — v0.1 Playtest Fixes
 * **Input:** Reviewed `/home/matthew/Documents/rpgdeck-notes.md` and the playtest campaign database. Confirmed the campaign was on day 5/watch 1 with 37 hexes, `torches` 6/6, and `wardens` 6/6.
 * **Spoiler leak:** Move/watch summaries append `; encounter:` text and the session log rendered it while spoilers were masked. `snapshot` now scrubs summaries in Go; structured details stay intact for the full Markdown export.
