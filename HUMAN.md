@@ -12,7 +12,8 @@
 * **UI polish:** Oracle options and native controls use `color-scheme: dark`; scrollbars are thin, visible, and stable-gutter; the session log is always scrollable; log lines use coloured type tags.
 * **Verification:** `make check` passes. `make test-browser` passes all 22 checks, including colour, clock, note, and reset flows. The new migration applied cleanly to a copy of the playtest database (campaign preserved, `hexes.color` present).
 * **Issues:** `ISSUE-0010` is done. Deferred feature slices are `ISSUE-0011` (persistent POIs), `0012` (dice grammar), `0013` (weather), `0014` (theming/pins), `0015` (cartridge editor), and `0016` (reload cartridge from disk).
-* **Human gate:** Re-run `docs/PLAYTEST_v0.1.md` against the fixed build. If it passes, tag the final `v0.1.0`.
+* **Published:** Tagged `v0.1.0-rc.2` at `7b2b6da`. The Release workflow passed and published Linux/Windows binaries plus checksums at <https://github.com/mwhickson/rpgdeck/releases/tag/v0.1.0-rc.2>. Main CI run `48228896166` also passed.
+* **Human gate:** Re-run `docs/PLAYTEST_v0.1.md` against `rc.2`. If it passes, tag the final `v0.1.0`.
 
 ## 2026-12-08 — Optional Browser Smoke Test
 * **Target:** `make test-browser` runs a new Go test (`cmd/rpgdeck/browser_smoke_test.go`) that serves the real embedded frontend with a stubbed `window.go.app.Service` and drives a headless Chromium-based browser.
